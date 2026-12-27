@@ -106,8 +106,23 @@ public sealed class EscapeTimeoutPresentationAdapter(
         remove => _inner.Disconnected -= value;
     }
 
+    /// <summary>
+    /// Raised when the inner adapter reports the end of input, such as a client closing its
+    /// WebSocket. The terminal stops reading at that point but keeps the app running, so a host
+    /// that serves remote clients uses this to end the session.
+    /// </summary>
+    public event Action? InputEnded;
+
     /// <inheritdoc />
     public async ValueTask<ReadOnlyMemory<byte>> ReadInputAsync(CancellationToken ct = default)
+    {
+        var data = await ReadInputCoreAsync(ct);
+        if (data.IsEmpty && !ct.IsCancellationRequested)
+            InputEnded?.Invoke();
+        return data;
+    }
+
+    private async ValueTask<ReadOnlyMemory<byte>> ReadInputCoreAsync(CancellationToken ct)
     {
         while (true)
         {
