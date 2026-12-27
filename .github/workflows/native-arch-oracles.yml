@@ -39,13 +39,15 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Install oracle tools
         run: |
           sudo apt-get update
           sudo apt-get install -y llvm
-          dotnet workload install wasm-tools --skip-manifest-update
+          dotnet workload install wasm-tools-net10 --skip-manifest-update
 
       - name: Build oracle capture app
         run: dotnet build ./scripts/Capture-DisasmOracle.cs --nologo --verbosity quiet

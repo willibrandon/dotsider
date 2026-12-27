@@ -36,6 +36,7 @@
     <Project Path="samples/NativeAotArtifactsConsole/NativeAotArtifactsConsole.csproj" />
     <Project Path="samples/NativeAotConsole/NativeAotConsole.csproj" />
     <Project Path="samples/NativeAotLibrary/NativeAotLibrary.csproj" />
+    <Project Path="samples/NativeAotRuntimeAsync/NativeAotRuntimeAsync.csproj" />
     <Project Path="samples/NativeLib/NativeLib.csproj" />
     <Project Path="samples/NetFxBindingRedirects.Clr2.CodeBaseLib/NetFxBindingRedirects.Clr2.CodeBaseLib.csproj" />
     <Project Path="samples/NetFxBindingRedirects.Clr2.CulturedLib/NetFxBindingRedirects.Clr2.CulturedLib.csproj" />

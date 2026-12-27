@@ -7,7 +7,7 @@ namespace Dotsider.Tests;
 
 /// <summary>
 /// Tests for <see cref="MstatReader"/> against the real size report published next to the
-/// NativeAOT sample, plus malformed-input cases. The fixture publishes with the .NET 10 SDK,
+/// NativeAOT sample, plus malformed-input cases. The fixture publishes for .NET 10,
 /// so format assertions pin version 2.2.
 /// </summary>
 [TestClass]

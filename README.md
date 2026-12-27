@@ -74,7 +74,7 @@ dotsider package.nupkg                  # browse NuGet package contents, inspect
 
 ## Building
 
-Requires [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+Requires the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). The SDK builds dotsider, which targets .NET 10.
 
 ```
 dotnet build

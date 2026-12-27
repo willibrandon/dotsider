@@ -99,8 +99,9 @@ public sealed partial class ScriptConventionTests : IDisposable
         Assert.Contains("af782cddbf844a377df6ea41c0e72339393fa021be3f6cb70a2f47d48675d92b", dockerfile);
         Assert.Contains("8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55", dockerfile);
         Assert.Contains("b38acadd89d1d396a0f5649aa52c539edbad07f4bc7348b27b4f4b7219dd4165", dockerfile);
-        Assert.Contains("\"version\": \"10.0.405\"", configuration);
-        Assert.Contains("\"workloads\": \"wasm-tools\"", configuration);
+        Assert.Contains("\"version\": \"11.0.101\"", configuration);
+        Assert.Contains("\"aspNetCoreRuntimeVersions\": \"10.0.16\"", configuration);
+        Assert.Contains("\"workloads\": \"wasm-tools-net10\"", configuration);
         Assert.Contains("\"version\": \"24\"", configuration);
         Assert.Contains("\"pnpmVersion\": \"10.28.0\"", configuration);
         Assert.Contains("docker-in-docker:4", configuration);
@@ -216,7 +217,7 @@ public sealed partial class ScriptConventionTests : IDisposable
         string workflow = File.ReadAllText(Path.Join(root, ".github", "workflows", "native-arch-oracles.yml"));
 
         Assert.Contains("Capture-DisasmOracle.cs", workflow);
-        Assert.Contains("dotnet workload install wasm-tools", workflow);
+        Assert.Contains("dotnet workload install wasm-tools-net10", workflow);
         Assert.Contains("azurelinux-3.0-net11.0-cross-riscv64", workflow);
         Assert.Contains("sha256:7d882ca090cfc0fb146dcb0c4fa97f4bd1b9c160822d0652d21d666897bf7f4f", workflow);
         Assert.Contains("azurelinux-3.0-net11.0-cross-loongarch64", workflow);
@@ -494,10 +495,30 @@ public sealed partial class ScriptConventionTests : IDisposable
         Assert.Contains("artifacts/native-aot-release/${{ matrix.rid }}/packages", releaseWorkflow);
         Assert.DoesNotContain("path: ./symbols/", releaseWorkflow);
 
-        Assert.Contains("mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24", script);
+        Assert.Contains("mcr.microsoft.com/dotnet/sdk:11.0.101-alpine3.24", script);
         Assert.Contains("OperatingSystem.IsWindows() ? \".cmd\" : \"\"", script);
         Assert.Contains("runtime-tracing-target", script);
         Assert.Contains("\"--output\"", script);
+    }
+
+    /// <summary>
+    /// Verifies the tools stay installable with the .NET 10 SDK.
+    /// The fallback tool package carries the project's target framework, and an older SDK
+    /// rejects a package that targets a newer one.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow("src/Dotsider/Dotsider.csproj")]
+    [DataRow("src/Dotsider.Mcp/Dotsider.Mcp.csproj")]
+    public void ToolProjects_TargetNet10(string project)
+    {
+        string root = FindRepositoryRoot();
+        string releaseWorkflow = File.ReadAllText(Path.Join(root, ".github", "workflows", "release.yml"));
+
+        Assert.Contains(
+            "<TargetFramework>net10.0</TargetFramework>",
+            File.ReadAllText(Path.Join(root, project)));
+        Assert.Contains("Verify installation with the .NET 10 SDK", releaseWorkflow);
     }
 
     /// <summary>

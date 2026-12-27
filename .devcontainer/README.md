@@ -4,9 +4,9 @@ Open the repository in Visual Studio Code and run **Dev Containers: Reopen in
 Container**. The first creation restores the .NET and documentation dependencies
 and installs the Hex1b CLI.
 
-The container includes the .NET 10 SDK, Native AOT prerequisites, the
-`wasm-tools` workload, Node.js 24, pnpm, GitHub CLI, LLVM, the `file` utility used
-to package Azure DevOps extensions, VHS 0.11, Chromium runtime libraries, ffmpeg,
+The container includes the .NET 11 SDK, the .NET 10 runtime, Native AOT
+prerequisites, the `wasm-tools-net10` workload, Node.js 24, pnpm, GitHub CLI,
+LLVM, the `file` utility used to package Azure DevOps extensions, VHS 0.11, Chromium runtime libraries, ffmpeg,
 ttyd, and an isolated Docker daemon. The Hex1b CLI is installed at the version used
 by dotsider and is available through the `hex1b` command.
 
