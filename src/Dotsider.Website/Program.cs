@@ -1,10 +1,5 @@
-using Dotsider;
-using Dotsider.Infrastructure;
 using Dotsider.Website;
-using Hex1b;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
-using System.Net.WebSockets;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -46,7 +41,7 @@ var sessionHandler = new DemoWebSocketSessionHandler(
     logger,
     maxSessions,
     sessionTimeout,
-    RunDotsiderSession);
+    (webSocket, ct) => DemoTerminalSession.RunAsync(webSocket, sampleAssembly, ct));
 
 app.MapDemoHealth();
 
@@ -54,27 +49,3 @@ app.Map("/ws", sessionHandler.HandleAsync)
     .RequireRateLimiting(DemoSessionRateLimitingExtensions.PolicyName);
 
 app.Run();
-
-async Task RunDotsiderSession(WebSocket ws, CancellationToken ct)
-{
-    var filePath = Path.GetFullPath(sampleAssembly);
-
-    await using var wsAdapter = new WebSocketPresentationAdapter(ws, 120, 36, enableMouse: true);
-    await using var presentation = new EscapeTimeoutPresentationAdapter(wsAdapter);
-
-    var pendingMutations = new ConcurrentQueue<Action<DotsiderState>>();
-    DotsiderState? capturedState = null;
-    DotsiderApp? dotsiderApp = null;
-
-    await using var terminal = DotsiderTerminal.Create(
-        presentation,
-        hex1bApp => ctx =>
-        {
-            capturedState ??= new DotsiderState(hex1bApp, filePath, pendingMutations);
-            dotsiderApp ??= new DotsiderApp(capturedState);
-            return dotsiderApp.Build(ctx);
-        },
-        enableInputCoalescing: false);
-
-    await terminal.RunAsync(ct);
-}
