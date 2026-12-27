@@ -34,3 +34,29 @@ updates:
       docs:
         patterns:
           - "*"
+
+  - package-ecosystem: npm
+    directory: /azure-devops
+    schedule:
+      interval: weekly
+    assignees:
+      - willibrandon
+    labels:
+      - dependencies
+    groups:
+      azure-devops:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /integrations/size-check
+    schedule:
+      interval: weekly
+    assignees:
+      - willibrandon
+    labels:
+      - dependencies
+    groups:
+      size-check:
+        patterns:
+          - "*"
