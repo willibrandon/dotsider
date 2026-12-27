@@ -1,5 +1,6 @@
 using Dotsider.Infrastructure;
 using Hex1b;
+using Hex1b.Widgets;
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 
@@ -29,27 +30,34 @@ internal static class DemoTerminalSession
         // request is not aborted. Ending the session here sends that answer and frees its slot.
         presentation.InputEnded += sessionCts.Cancel;
 
-        var pendingMutations = new ConcurrentQueue<Action<DotsiderState>>();
-        DotsiderState? state = null;
-        DotsiderApp? dotsiderApp = null;
+        using var view = new SessionView(filePath);
+        await using var terminal = DotsiderTerminal.Create(
+            presentation,
+            app => ctx => view.Build(app, ctx),
+            enableInputCoalescing: false);
 
-        try
-        {
-            await using var terminal = DotsiderTerminal.Create(
-                presentation,
-                hex1bApp => ctx =>
-                {
-                    state ??= new DotsiderState(hex1bApp, filePath, pendingMutations);
-                    dotsiderApp ??= new DotsiderApp(state);
-                    return dotsiderApp.Build(ctx);
-                },
-                enableInputCoalescing: false);
+        await terminal.RunAsync(sessionCts.Token);
+    }
 
-            await terminal.RunAsync(sessionCts.Token);
-        }
-        finally
+    /// <summary>
+    /// Owns the session's state, which can only be created once the terminal has built its app.
+    /// </summary>
+    /// <param name="filePath">The assembly to open.</param>
+    private sealed class SessionView(string filePath) : IDisposable
+    {
+        private readonly ConcurrentQueue<Action<DotsiderState>> _pendingMutations = new();
+        private DotsiderState? _state;
+        private DotsiderApp? _dotsiderApp;
+
+        /// <summary>Builds the root widget, reusing one app so focus survives each render.</summary>
+        internal Hex1bWidget Build(Hex1bApp app, RootContext context)
         {
-            state?.Dispose();
+            _state ??= new DotsiderState(app, filePath, _pendingMutations);
+            _dotsiderApp ??= new DotsiderApp(_state);
+            return _dotsiderApp.Build(context);
         }
+
+        /// <inheritdoc />
+        public void Dispose() => _state?.Dispose();
     }
 }
