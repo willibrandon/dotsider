@@ -330,7 +330,7 @@ public class NavigationToolsTests : McpServerTestBase
         NuGetState? nugetState = null;
         Hex1bApp? app = null;
 
-        app = new Hex1bApp(
+        app = TestHex1bApp.Create(
             ctx =>
             {
                 nugetState ??= new NuGetState(app!, nupkgPath);

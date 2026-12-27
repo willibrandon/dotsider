@@ -62,44 +62,19 @@ async Task RunDotsiderSession(WebSocket ws, CancellationToken ct)
     await using var wsAdapter = new WebSocketPresentationAdapter(ws, 120, 36, enableMouse: true);
     await using var presentation = new EscapeTimeoutPresentationAdapter(wsAdapter);
 
-    var workload = new Hex1bAppWorkloadAdapter(presentation.Capabilities);
-
     var pendingMutations = new ConcurrentQueue<Action<DotsiderState>>();
-
-    var terminalOptions = new Hex1bTerminalOptions
-    {
-        PresentationAdapter = presentation,
-        WorkloadAdapter = workload
-    };
-
-    using var terminal = new Hex1bTerminal(terminalOptions);
-    presentation.Terminal = terminal;
-
-    var appOptions = new Hex1bAppOptions
-    {
-        WorkloadAdapter = workload,
-        Theme = DotsiderTheme.Create(),
-        EnableMouse = true,
-        EnableInputCoalescing = false
-    };
-
     DotsiderState? capturedState = null;
     DotsiderApp? dotsiderApp = null;
-    Hex1bApp? hex1bApp = null;
 
-    hex1bApp = new Hex1bApp(ctx =>
-    {
-        capturedState ??= new DotsiderState(hex1bApp!, filePath, pendingMutations);
-        dotsiderApp ??= new DotsiderApp(capturedState);
-        return dotsiderApp.Build(ctx);
-    }, appOptions);
+    await using var terminal = DotsiderTerminal.Create(
+        presentation,
+        hex1bApp => ctx =>
+        {
+            capturedState ??= new DotsiderState(hex1bApp, filePath, pendingMutations);
+            dotsiderApp ??= new DotsiderApp(capturedState);
+            return dotsiderApp.Build(ctx);
+        },
+        enableInputCoalescing: false);
 
-    try
-    {
-        await hex1bApp.RunAsync(ct);
-    }
-    finally
-    {
-        hex1bApp.Dispose();
-    }
+    await terminal.RunAsync(ct);
 }

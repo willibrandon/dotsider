@@ -29,7 +29,7 @@ public class HexSaveStressTests : IDisposable
             .WithDimensions(120, 30)
             .Build();
         DotsiderApp? dotsiderApp = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DotsiderState(_hex1bApp!, dllPath);
@@ -416,7 +416,7 @@ public class HexSaveStressTests : IDisposable
                 .WithHeadless()
                 .WithDimensions(80, 24)
                 .Build();
-            _hex1bApp = new Hex1bApp(
+            _hex1bApp = TestHex1bApp.Create(
                 _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
                 new Hex1bAppOptions { WorkloadAdapter = _workload });
             _state = new DotsiderState(_hex1bApp, tempFile);

@@ -28,7 +28,7 @@ public class YankHelperTests : IDisposable
             .WithDimensions(80, 24)
             .Build();
         _disposables.Add(terminal);
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
             new Hex1bAppOptions { WorkloadAdapter = workload });
         _disposables.Add(app);
@@ -454,7 +454,7 @@ public class YankHelperTests : IDisposable
     {
         var workload = new Hex1bAppWorkloadAdapter();
         using         var terminal = Hex1bTerminal.CreateBuilder().WithWorkload(workload).WithHeadless().WithDimensions(80, 24).Build();
-        var app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
+        var app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
             new Hex1bAppOptions { WorkloadAdapter = workload });
         using var state = new DiffState(app, Samples.RichLibraryDll, Samples.RichLibraryV2Dll);
         state.CurrentTab = 1; // Types
@@ -477,7 +477,7 @@ public class YankHelperTests : IDisposable
     {
         var workload = new Hex1bAppWorkloadAdapter();
         using         var terminal = Hex1bTerminal.CreateBuilder().WithWorkload(workload).WithHeadless().WithDimensions(80, 24).Build();
-        var app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
+        var app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
             new Hex1bAppOptions { WorkloadAdapter = workload });
         using var state = new DiffState(app, Samples.RichLibraryDll, Samples.RichLibraryV2Dll);
         state.CurrentTab = 2; // Methods
@@ -499,7 +499,7 @@ public class YankHelperTests : IDisposable
     {
         var workload = new Hex1bAppWorkloadAdapter();
         using         var terminal = Hex1bTerminal.CreateBuilder().WithWorkload(workload).WithHeadless().WithDimensions(80, 24).Build();
-        var app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
+        var app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
             new Hex1bAppOptions { WorkloadAdapter = workload });
         using var state = new DiffState(app, Samples.RichLibraryDll, Samples.RichLibraryV2Dll);
         state.CurrentTab = 3; // Refs
@@ -521,7 +521,7 @@ public class YankHelperTests : IDisposable
     {
         var workload = new Hex1bAppWorkloadAdapter();
         using         var terminal = Hex1bTerminal.CreateBuilder().WithWorkload(workload).WithHeadless().WithDimensions(80, 24).Build();
-        var app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
+        var app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
             new Hex1bAppOptions { WorkloadAdapter = workload });
         using var state = new DiffState(app, Samples.RichLibraryDll, Samples.RichLibraryV2Dll);
         state.CurrentTab = 0; // Summary
@@ -537,7 +537,7 @@ public class YankHelperTests : IDisposable
     {
         var workload = new Hex1bAppWorkloadAdapter();
         using         var terminal = Hex1bTerminal.CreateBuilder().WithWorkload(workload).WithHeadless().WithDimensions(80, 24).Build();
-        var app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
+        var app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
             new Hex1bAppOptions { WorkloadAdapter = workload });
         using var state = new DiffState(app, Samples.RichLibraryDll, Samples.RichLibraryV2Dll);
         state.CurrentTab = 1;
@@ -649,7 +649,7 @@ public class YankHelperTests : IDisposable
     {
         var workload = new Hex1bAppWorkloadAdapter();
         using         var terminal = Hex1bTerminal.CreateBuilder().WithWorkload(workload).WithHeadless().WithDimensions(80, 24).Build();
-        var app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
+        var app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("")),
             new Hex1bAppOptions { WorkloadAdapter = workload });
         using var nugetState = new NuGetState(app, Samples.RichLibraryNupkg);
 

@@ -462,7 +462,7 @@ public class MalformedPeTests
             .WithHeadless()
             .WithDimensions(80, 24)
             .Build();
-        using var app = new Hex1b.Hex1bApp(
+        using var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1b.Widgets.Hex1bWidget>(new Hex1b.Widgets.TextBlockWidget("test")),
             new Hex1b.Hex1bAppOptions { WorkloadAdapter = workload });
 

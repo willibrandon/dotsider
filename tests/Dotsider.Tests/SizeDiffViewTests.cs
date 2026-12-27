@@ -53,7 +53,7 @@ public class SizeDiffViewTests : IDisposable
             .WithDimensions(120, 30)
             .Build();
         SizeDiffApp? sizeDiffApp = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new SizeDiffState(_hex1bApp!, left, right);

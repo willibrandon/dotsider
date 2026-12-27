@@ -35,7 +35,7 @@ public class InfoEditorViewRendererTests : IDisposable
         var doc = new Hex1bDocument("Line 1\nLine 2\nLine 3");
         var editorState = new EditorState(doc) { IsReadOnly = true };
 
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 var widget = ctx.Border(

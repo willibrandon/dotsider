@@ -32,7 +32,7 @@ public sealed class TerminalOutputTuiTests(TestContext testContext)
         DotsiderState? state = null;
         DotsiderApp? dotsiderApp = null;
         Hex1bApp? app = null;
-        app = new Hex1bApp(
+        app = TestHex1bApp.Create(
             context =>
             {
                 state ??= new DotsiderState(app!, assemblyPath)
@@ -110,7 +110,7 @@ public sealed class TerminalOutputTuiTests(TestContext testContext)
         DotsiderState? state = null;
         DotsiderApp? dotsiderApp = null;
         Hex1bApp? app = null;
-        app = new Hex1bApp(
+        app = TestHex1bApp.Create(
             context =>
             {
                 state ??= new DotsiderState(app!, assemblyPath)

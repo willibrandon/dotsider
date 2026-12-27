@@ -34,7 +34,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
             .WithDimensions(120, 30)
             .Build();
         DotsiderApp? dotsiderApp = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DotsiderState(_hex1bApp!, Samples.RichLibraryDll)
@@ -451,7 +451,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void CrossAssembly_BackStackSurvivesResetViewState()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -497,7 +497,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void LocalField_GoToDef_ClearsSelectedMethod()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -539,7 +539,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void NormalPushAssembly_ClearsIlBackStack()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -578,7 +578,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_FromCrossAssemblyMethodGd_RestoresSizeMapCrossViewBackTarget()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -628,7 +628,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_FromCrossAssemblyFieldGd_RestoresSizeMapCrossViewBackTarget()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -679,7 +679,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_FromCrossAssemblyTypeGd_RestoresSizeMapCrossViewBackTarget()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -732,7 +732,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_FromLocalGd_PreservesSizeMapCrossViewBackTarget()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -891,7 +891,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     public void EscBack_FromCrossAssemblyGd_RestoresFullSizeMapDrillState(
         string methodName, string opCode, string operandSubstring)
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -977,7 +977,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_NoDrill_NullCurrentLevelStaysNull()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1020,7 +1020,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_DrilledToRoot_RestoresRootIdentity()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1061,7 +1061,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_FromLocalGd_PreservesBreadcrumb()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1199,7 +1199,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_FromSizeMapIlHexChain_TwoEscsReturnToSizeMap()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1249,7 +1249,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void EscBack_FromPeIlHexChain_RestoresPeWithExactSubTab()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1345,7 +1345,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void ResetViewState_ClearsEntireBackStack()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1372,7 +1372,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void CrossAssemblyGd_SnapshotsAndRestoresMultiFrameStack()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1417,7 +1417,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void NavigateToHexOffset_InvalidRva_DoesNotMutateBackStack()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1466,7 +1466,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     {
         if (Samples.NetFxConsoleExe is null) return; // Windows-only sample
 
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.NetFxConsoleExe);
@@ -1551,7 +1551,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void ExternalMethod_NavigatesToCorrectDeclaringType()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1591,7 +1591,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void ExternalField_NavigationSetsIlSelectedField()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1670,7 +1670,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void NavigateToIlDefinition_MethodSpec_LandsOnOpenGenericDefinition()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1748,7 +1748,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
         Assert.AreEqual(invalidToken, gi.Token);
         Assert.IsFalse(string.IsNullOrEmpty(gi.Reason));
 
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1788,7 +1788,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
 
     private static void AssertForwardedListMemberLandsInCoreLib(string opCode, string memberName)
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.HelloWorldDll);
@@ -1834,7 +1834,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void ExternalMethod_LocallyOwnedInPartialFacade_StaysInFacade()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -1965,7 +1965,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void NavigateToIlDefinition_TypeSpecGenericMethodParam_RaisesNotice()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);
@@ -2025,7 +2025,7 @@ public sealed class IlGoToDefinitionTests : IDisposable
     [Timeout(30_000, CooperativeCancellation = true)]
     public void NavigateToIlDefinition_TypeSpecGenericTypeParam_LandsOnEnclosingType()
     {
-        var app = new Hex1bApp(
+        var app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = new Hex1bAppWorkloadAdapter() });
         using var state = new DotsiderState(app, Samples.RichLibraryDll);

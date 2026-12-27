@@ -1,5 +1,5 @@
+using Dotsider.Infrastructure;
 using Hex1b;
-using Hex1b.Widgets;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -25,7 +25,6 @@ public class SearchInputTests : IAsyncDisposable
     private NetworkStream? _serverStream;
     private WebSocketPresentationAdapter? _presentation;
     private Hex1bTerminal? _terminal;
-    private Hex1bApp? _hex1bApp;
     private DotsiderState? _state;
     private CancellationTokenSource? _appCts;
     private Task? _runTask;
@@ -70,35 +69,22 @@ public class SearchInputTests : IAsyncDisposable
         // 1. Create WebSocket pair
         var (clientWs, _) = await CreateWebSocketPairAsync();
 
-        // 2. Wire up DotsiderApp through WebSocketPresentationAdapter
-        //    (mirrors src/Dotsider.Website/Program.cs:149-195)
+        // 2. Host DotsiderApp the same way the website does
         _presentation = new WebSocketPresentationAdapter(_serverWs!, 120, 36, enableMouse: true);
-        var workload = new Hex1bAppWorkloadAdapter(_presentation.Capabilities);
-
-        _terminal = new Hex1bTerminal(new Hex1bTerminalOptions
-        {
-            PresentationAdapter = _presentation,
-            WorkloadAdapter = workload
-        });
 
         DotsiderApp? dotsiderApp = null;
-        _hex1bApp = new Hex1bApp(
-            ctx =>
+        _terminal = DotsiderTerminal.Create(
+            new EscapeTimeoutPresentationAdapter(_presentation),
+            app => ctx =>
             {
-                _state ??= new DotsiderState(_hex1bApp!, Samples.RichLibraryDll);
+                _state ??= new DotsiderState(app, Samples.RichLibraryDll);
                 dotsiderApp ??= new DotsiderApp(_state);
-                return Task.FromResult<Hex1bWidget>(dotsiderApp.Build(ctx));
+                return dotsiderApp.Build(ctx);
             },
-            new Hex1bAppOptions
-            {
-                WorkloadAdapter = workload,
-                Theme = DotsiderTheme.Create(),
-                EnableMouse = true,
-                EnableInputCoalescing = false
-            });
+            enableInputCoalescing: false);
 
         _appCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        _runTask = _hex1bApp.RunAsync(_appCts.Token);
+        _runTask = _terminal.RunAsync(_appCts.Token);
 
         // 3. Drain output in background to prevent server-side send buffer
         //    from blocking the render loop
@@ -237,7 +223,6 @@ public class SearchInputTests : IAsyncDisposable
         await StopRunTaskAsync();
 
         _state?.Dispose();
-        _hex1bApp?.Dispose();
         _terminal?.Dispose();
 
         if (_presentation != null)

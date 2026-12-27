@@ -24,7 +24,7 @@ public class DotsiderStateTests : IDisposable
             .WithHeadless()
             .WithDimensions(80, 24)
             .Build();
-        _app = new Hex1bApp(
+        _app = TestHex1bApp.Create(
             _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
             new Hex1bAppOptions { WorkloadAdapter = _workload });
         return _app;
