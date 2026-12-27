@@ -60,3 +60,8 @@ updates:
       size-check:
         patterns:
           - "*"
+    ignore:
+      # Keep Node.js types on the major version that the integrations run on.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
