@@ -26,7 +26,7 @@ catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOper
 /// </summary>
 internal static class NativeAotVerificationApp
 {
-    private const string AlpineSdkImage = "mcr.microsoft.com/dotnet/sdk:10.0.302-alpine3.23";
+    private const string AlpineSdkImage = "mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24";
     private const string CiMode = "ci";
     private const string ReleaseMode = "release";
 

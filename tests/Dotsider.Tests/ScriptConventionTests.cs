@@ -99,7 +99,7 @@ public sealed partial class ScriptConventionTests : IDisposable
         Assert.Contains("af782cddbf844a377df6ea41c0e72339393fa021be3f6cb70a2f47d48675d92b", dockerfile);
         Assert.Contains("8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55", dockerfile);
         Assert.Contains("b38acadd89d1d396a0f5649aa52c539edbad07f4bc7348b27b4f4b7219dd4165", dockerfile);
-        Assert.Contains("\"version\": \"10.0.302\"", configuration);
+        Assert.Contains("\"version\": \"10.0.405\"", configuration);
         Assert.Contains("\"workloads\": \"wasm-tools\"", configuration);
         Assert.Contains("\"version\": \"24\"", configuration);
         Assert.Contains("\"pnpmVersion\": \"10.28.0\"", configuration);
@@ -494,7 +494,7 @@ public sealed partial class ScriptConventionTests : IDisposable
         Assert.Contains("artifacts/native-aot-release/${{ matrix.rid }}/packages", releaseWorkflow);
         Assert.DoesNotContain("path: ./symbols/", releaseWorkflow);
 
-        Assert.Contains("mcr.microsoft.com/dotnet/sdk:10.0.302-alpine3.23", script);
+        Assert.Contains("mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24", script);
         Assert.Contains("OperatingSystem.IsWindows() ? \".cmd\" : \"\"", script);
         Assert.Contains("runtime-tracing-target", script);
         Assert.Contains("\"--output\"", script);
