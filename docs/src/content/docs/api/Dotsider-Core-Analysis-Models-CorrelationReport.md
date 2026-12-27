@@ -42,7 +42,7 @@ identically wherever they are requested.
 - `Assembly` ([String](https://learn.microsoft.com/dotnet/api/system.string)): The simple name of the assembly the method is defined in.
 - `Method` ([String](https://learn.microsoft.com/dotnet/api/system.string)): The method's display form: `DeclaringType::Name signature`.
 - `Token` ([Int32](https://learn.microsoft.com/dotnet/api/system.int32)): The method's metadata token.
-- `Symbols` ([IReadOnlyList\<CorrelationReportSymbol\>](https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1)): The native symbols carrying the method's code — several mean generic instantiations, or a shared overload pool when ambiguous.
+- `Symbols` ([IReadOnlyList\<CorrelationReportSymbol\>](https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1)): The native symbols carrying the method's code — several mean generic instantiations or runtime async entry points, or a shared overload pool when ambiguous.
 - `NativeSize` ([Int64](https://learn.microsoft.com/dotnet/api/system.int64)): The native bytes the method owns outright, or 0 when its evidence is shared.
 - `SharedCandidateSize` ([Int64](https://learn.microsoft.com/dotnet/api/system.int64)): The size of the shared evidence pool when the correlation is ambiguous, otherwise 0.
 - `MstatSize` ([Int64](https://learn.microsoft.com/dotnet/api/system.int64)): The total mstat-reported native size, or 0 when no mstat sidecar was available.
@@ -137,7 +137,7 @@ public string Status { get; init; }
 
 ### Symbols
 
-The native symbols carrying the method's code — several mean generic instantiations, or a shared overload pool when ambiguous.
+The native symbols carrying the method's code — several mean generic instantiations or runtime async entry points, or a shared overload pool when ambiguous.
 
 **Returns:** [IReadOnlyList\<CorrelationReportSymbol\>](https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1)
 

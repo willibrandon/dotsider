@@ -37,7 +37,7 @@ compiled code and the mstat rows that carry its sizes.
 - `AssemblyName` ([String](https://learn.microsoft.com/dotnet/api/system.string)): The simple name of the assembly the method is defined in.
 - `Method` ([MethodDefInfo](/api/dotsider.core.analysis.models.methoddefinfo/)): The managed method definition.
 - `Status` ([MethodCorrelationStatus](/api/dotsider.core.analysis.models.methodcorrelationstatus/)): How the method relates to the native image.
-- `NativeSymbols` ([IReadOnlyList\<NativeSymbol\>](https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1)): The joined native symbols — owned when exact (several mean generic instantiations), the shared candidate pool when ambiguous.
+- `NativeSymbols` ([IReadOnlyList\<NativeSymbol\>](https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1)): The joined native symbols — owned when exact (several mean generic instantiations or runtime async entry points, compiled bodies first), the shared candidate pool when ambiguous.
 - `MstatMethods` ([IReadOnlyList\<MstatMethod\>](https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1)): The joined mstat rows, empty when no mstat sidecar was available.
 
 ```csharp
@@ -90,7 +90,7 @@ public long NativeSize { get; init; }
 
 ### NativeSymbols
 
-The joined native symbols — owned when exact (several mean generic instantiations), the shared candidate pool when ambiguous.
+The joined native symbols — owned when exact (several mean generic instantiations or runtime async entry points, compiled bodies first), the shared candidate pool when ambiguous.
 
 **Returns:** [IReadOnlyList\<NativeSymbol\>](https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1)
 

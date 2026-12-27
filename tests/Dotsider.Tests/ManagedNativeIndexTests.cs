@@ -396,4 +396,49 @@ public class ManagedNativeIndexTests
         Assert.AreEqual(70, index.Find("App", 0x06000001)!.NativeSize);
         Assert.AreEqual(70, index.TotalCorrelatedSize);
     }
+
+    /// <summary>
+    /// Verifies a runtime async method owns both its entry points, with the compiled body first
+    /// even when the task-returning thunk has the lower address.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void Build_RuntimeAsyncMethod_BodyPrecedesThunk()
+    {
+        var method = Method("Worker", "RunAsync", 0x06000001) with { ImplAttributes = MethodImplAttributes.Async };
+
+        var index = Build(
+            [new ManagedMethodSource("App", [method])],
+            [
+                Symbol("App_Worker__RunAsync", 0x1000, 40),
+                Symbol("App_Worker__<AsyncCallable>App_Worker__RunAsync", 0x2000, 300),
+            ]);
+
+        var correlation = index.Find("App", 0x06000001)!;
+        Assert.AreEqual(MethodCorrelationStatus.CorrelatedExact, correlation.Status);
+        Assert.AreSequenceEqual(new ulong[] { 0x2000, 0x1000 }, correlation.NativeSymbols.Select(s => s.VirtualAddress));
+        Assert.AreEqual(340, correlation.NativeSize);
+        Assert.AreSame(correlation, index.FindByAddress(0x1010));
+        Assert.AreSame(correlation, index.FindByAddress(0x2010));
+    }
+
+    /// <summary>
+    /// Verifies an ordinary task-returning method leads with its declared symbol: there the
+    /// async entry point is the thunk.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void Build_OrdinaryTaskMethod_DeclaredBodyPrecedesAsyncThunk()
+    {
+        var index = Build(
+            [new ManagedMethodSource("App", [Method("Worker", "RunAsync", 0x06000001)])],
+            [
+                Symbol("App_Worker__<AsyncCallable>App_Worker__RunAsync", 0x1000, 40),
+                Symbol("App_Worker__RunAsync", 0x2000, 300),
+            ]);
+
+        var correlation = index.Find("App", 0x06000001)!;
+        Assert.AreEqual(MethodCorrelationStatus.CorrelatedExact, correlation.Status);
+        Assert.AreSequenceEqual(new ulong[] { 0x2000, 0x1000 }, correlation.NativeSymbols.Select(s => s.VirtualAddress));
+    }
 }

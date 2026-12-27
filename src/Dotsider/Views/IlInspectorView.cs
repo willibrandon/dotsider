@@ -1,3 +1,4 @@
+using Dotsider.Core.Analysis;
 using Dotsider.Core.Analysis.Disasm;
 using Dotsider.Core.Analysis.Models;
 using Dotsider.Core.Analysis.ReadyToRun;
@@ -440,7 +441,7 @@ public static class IlInspectorView
                 foreach (var m in filteredMethods)
                 {
                     var methodKey = $"method:{keyPrefix}{m.Token}";
-                    var methodText = $"{m.Name}{m.Signature}";
+                    var methodText = MethodSignatureDisplay.Format(m.Name, m.Signature);
                     var methodLabel = HighlightHelper.HighlightSubstring(methodText, searchQuery);
 
                     rows.Add(new IlTreeRow(methodKey, baseDepth + 2, IlTreeRowKind.Method, methodLabel,
@@ -831,7 +832,7 @@ public static class IlInspectorView
                 null => index is null ? " correlating IL ↔ native…" : " no correlation data for this method",
                 { Status: MethodCorrelationStatus.CorrelatedExact } when symbol is not null =>
                     $" native: {symbol.ManagedName ?? symbol.Name} @ 0x{symbol.VirtualAddress:X} · {correlation.NativeSize}B"
-                    + (correlation.NativeSymbols.Count > 1 ? $" ({correlation.NativeSymbols.Count} instantiations)" : ""),
+                    + (correlation.NativeSymbols.Count > 1 ? $" ({correlation.NativeSymbols.Count} native symbols)" : ""),
                 { Status: MethodCorrelationStatus.CorrelatedAmbiguous } when symbol is not null =>
                     $" native: {symbol.ManagedName ?? symbol.Name} (+{correlation.NativeSymbols.Count - 1} candidates,"
                     + $" {correlation.SharedCandidateSize}B shared)",

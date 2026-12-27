@@ -150,7 +150,8 @@ public static class CorrelationQuery
         return new CorrelationReport(
             Status: correlation.Status.ToString(),
             Assembly: correlation.AssemblyName,
-            Method: $"{correlation.Method.DeclaringType}::{correlation.Method.Name}{correlation.Method.Signature}",
+            Method: MethodSignatureDisplay.Format(
+                $"{correlation.Method.DeclaringType}::{correlation.Method.Name}", correlation.Method.Signature),
             Token: correlation.Method.Token,
             Symbols: symbols,
             NativeSize: correlation.NativeSize,

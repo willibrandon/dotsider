@@ -401,7 +401,7 @@ internal static class AnalyzeCommand
 
             fmt.WriteLine($"Methods ({a.MethodDefs.Count}):");
             foreach (var m in a.MethodDefs)
-                fmt.WriteLine($"  {m.DeclaringType}.{m.Name}{m.Signature}");
+                fmt.WriteLine($"  {MethodSignatureDisplay.Format($"{m.DeclaringType}.{m.Name}", m.Signature)}");
             fmt.WriteLine("");
 
             fmt.WriteLine($"References ({a.AssemblyRefs.Count}):");

@@ -7,7 +7,7 @@ namespace Dotsider.Core.Analysis.Models;
 /// <param name="AssemblyName">The simple name of the assembly the method is defined in.</param>
 /// <param name="Method">The managed method definition.</param>
 /// <param name="Status">How the method relates to the native image.</param>
-/// <param name="NativeSymbols">The joined native symbols — owned when exact (several mean generic instantiations), the shared candidate pool when ambiguous.</param>
+/// <param name="NativeSymbols">The joined native symbols — owned when exact (several mean generic instantiations or runtime async entry points, compiled bodies first), the shared candidate pool when ambiguous.</param>
 /// <param name="MstatMethods">The joined mstat rows, empty when no mstat sidecar was available.</param>
 public sealed record MethodCorrelation(
     string AssemblyName,
