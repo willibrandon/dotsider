@@ -26,7 +26,7 @@ catch (Exception ex) when (ex is ArgumentException or IOException or InvalidOper
 /// </summary>
 internal static class NativeAotVerificationApp
 {
-    private const string AlpineSdkImage = "mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24";
+    private const string AlpineSdkImage = "mcr.microsoft.com/dotnet/sdk:11.0.101-alpine3.24";
     private const string CiMode = "ci";
     private const string ReleaseMode = "release";
 
@@ -123,6 +123,9 @@ internal static class NativeAotVerificationApp
                     $"{repositoryRoot}:/work",
                     "--workdir",
                     "/work",
+                    // The image has only the .NET 11 runtime; these projects target .NET 10.
+                    "--env",
+                    "DOTNET_ROLL_FORWARD=Major",
                     AlpineSdkImage,
                     "tail",
                     "-f",

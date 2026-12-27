@@ -20,7 +20,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Download Native AOT tool packages
         uses: actions/download-artifact@v8
@@ -56,6 +58,24 @@ jobs:
           & ./tool-smoke/dotsider-mcp/dotsider-mcp --version
           if ($LASTEXITCODE -ne 0) { throw 'The installed dotsider-mcp tool did not run.' }
 
+      - name: Verify installation with the .NET 10 SDK
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          $source = (Resolve-Path ./nupkg).Path
+          $directory = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'net10-install')
+          Set-Location $directory
+          '{ "sdk": { "version": "10.0.405", "rollForward": "disable" } }' | Set-Content global.json
+          if ((dotnet --version) -ne '10.0.405') { throw 'The .NET 10 SDK was not selected.' }
+          foreach ($package in @(
+              @{ Id = 'Dotsider'; Command = 'dotsider' },
+              @{ Id = 'Dotsider.Mcp'; Command = 'dotsider-mcp' })) {
+            dotnet tool install $package.Id --tool-path "./$($package.Command)" --version $version --add-source $source --no-cache --ignore-failed-sources
+            if ($LASTEXITCODE -ne 0) { throw "Failed to install $($package.Id) with the .NET 10 SDK." }
+            & "./$($package.Command)/$($package.Command)" --version
+            if ($LASTEXITCODE -ne 0) { throw "The installed $($package.Command) tool did not run." }
+          }
+
       - name: Upload portable tool packages
         uses: actions/upload-artifact@v7
         with:
@@ -73,7 +93,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Download tool packages
         uses: actions/download-artifact@v8
@@ -154,7 +176,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Publish, test, and pack Native AOT applications
         run: >-
@@ -323,7 +347,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Restore integration dependencies
         run: |
@@ -550,7 +576,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Publish real Native AOT comparison pair
         id: comparison-assets
@@ -627,7 +655,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Install Azure DevOps publishing dependencies
         run: pnpm --dir azure-devops install --frozen-lockfile

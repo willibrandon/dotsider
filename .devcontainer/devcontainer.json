@@ -5,8 +5,9 @@
   },
   "features": {
     "ghcr.io/devcontainers/features/dotnet:2": {
-      "version": "10.0.405",
-      "workloads": "wasm-tools"
+      "version": "11.0.101",
+      "aspNetCoreRuntimeVersions": "10.0.16",
+      "workloads": "wasm-tools-net10"
     },
     "ghcr.io/devcontainers/features/node:2": {
       "version": "24",

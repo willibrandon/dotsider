@@ -218,6 +218,12 @@ internal class SampleAssemblyFixture
     public string? NativeAotLibraryBinary { get; private set; }
 
     /// <summary>
+    /// Path to the published .NET 11 NativeAOT sample whose async methods compile as runtime
+    /// async, or null when the publish did not run. Tests gate on this with <c>Assert.SkipWhen</c>.
+    /// </summary>
+    public string? NativeAotRuntimeAsyncExe { get; private set; }
+
+    /// <summary>
     /// Path to the published HardwareIntrinsics NativeAOT sample — one method per intrinsic family —
     /// or null when the publish did not run. Tests gate on this with <c>Assert.SkipWhen</c>.
     /// </summary>
@@ -368,6 +374,7 @@ internal class SampleAssemblyFixture
         builds.Add(PublishNativeAotProject("samples/NativeAotArtifactsConsole"));
         builds.Add(PublishNativeAotProject("samples/NativeAotLibrary"));
         builds.Add(PublishNativeAotProject("samples/HardwareIntrinsics"));
+        builds.Add(PublishNativeAotProject("samples/NativeAotRuntimeAsync", "net11.0"));
         builds.Add(PublishSelfContainedProject("samples/SelfContainedConsole"));
 
         // ReadyToRun crossgen2 publishes: the console framework-dependent (small apphost + R2R dll),
@@ -491,6 +498,8 @@ internal class SampleAssemblyFixture
             ?? ExistingPathOrNull(Path.Join(libPublishDir, "NativeAotLibrary.so"))
             ?? ExistingPathOrNull(Path.Join(libPublishDir, "NativeAotLibrary.dylib"));
 
+        NativeAotRuntimeAsyncExe = ExistingPathOrNull(Path.Join(_repoRoot, "samples", "NativeAotRuntimeAsync",
+            "bin", releaseConfig, "net11.0", rid, "publish", $"NativeAotRuntimeAsync{apphostExt}"));
         HardwareIntrinsicsExe = ExistingPathOrNull(Path.Join(_repoRoot, "samples", "HardwareIntrinsics",
             "bin", releaseConfig, tfm, rid, "publish", $"HardwareIntrinsics{apphostExt}"));
 
@@ -680,7 +689,7 @@ internal class SampleAssemblyFixture
     private static string? ExistingDirOrNull(string path)
         => Directory.Exists(path) ? path : null;
 
-    private async Task PublishNativeAotProject(string relativePath)
+    private async Task PublishNativeAotProject(string relativePath, string targetFramework = "net10.0")
     {
         var projectName = Path.GetFileName(relativePath);
         var assemblyName = projectName.Equals("NativeAotConsoleV2", StringComparison.Ordinal)
@@ -691,7 +700,7 @@ internal class SampleAssemblyFixture
             relativePath,
             "bin",
             TestProcessEnvironment.ReleaseBuildConfiguration,
-            "net10.0",
+            targetFramework,
             RuntimeInformation.RuntimeIdentifier,
             "publish");
         var apphostExtension = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? ".exe" : "";

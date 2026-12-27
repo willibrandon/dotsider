@@ -58,7 +58,9 @@ jobs:
       # ── Build WebSocket server + sample assembly ─────────────────
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - name: Publish Dotsider.Website
         run: >
@@ -109,7 +111,9 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - uses: actions/download-artifact@v8
         with:
@@ -136,7 +140,9 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.405'
+          dotnet-version: |
+            10.0.405
+            11.0.101
 
       - uses: actions/download-artifact@v8
         with:
