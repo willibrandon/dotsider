@@ -1,8 +1,8 @@
 # Size-check integration development
 
 The GitHub Action and Azure Pipelines task share the TypeScript code in `src`.
-Run these commands from the repository root after installing .NET 10, Node.js 24,
-and pnpm 10.28.0. The development container already includes them.
+Run these commands from the repository root after installing the .NET 11 SDK,
+the .NET 10 runtime, Node.js 24, and pnpm 10.28.0. The development container already includes them.
 
 Restore the two pinned dependency graphs:
 

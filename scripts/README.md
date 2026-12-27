@@ -1,7 +1,7 @@
 # Scripts
 
-dotsider repository utilities are .NET file-based apps. They require the .NET 10
-SDK and follow the Microsoft file-based app guidance:
+dotsider repository utilities are .NET file-based apps. They require the .NET 11
+SDK and the .NET 10 runtime, and follow the Microsoft file-based app guidance:
 
 https://learn.microsoft.com/en-us/dotnet/core/sdk/file-based-apps
 

@@ -396,6 +396,7 @@ samples/
   NativeAotConsole*/        NativeAOT tracing and size-diff pair
   NativeAotArtifactsConsole/ NativeAOT sidecar and symbol artifacts
   NativeAotLibrary/         NativeAOT shared-library exports
+  NativeAotRuntimeAsync/    NativeAOT runtime async methods on .NET 11
   HardwareIntrinsics/       NativeAOT hardware-intrinsic code generation
   ReadyToRunConsole/        Cross-RID ReadyToRun and Webcil publishing
   ReadyToRunComponentLib/   ReadyToRun composite component
