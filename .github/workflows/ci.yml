@@ -281,7 +281,7 @@ jobs:
           - rid: osx-arm64
             os: macos-26
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v7

@@ -58,7 +58,7 @@ public sealed class IlTreeVirtualizationTests : IDisposable
             .Select(i => new IlTreeRow($"row:{i}", 0, IlTreeRowKind.Method, $"row-{i}", null, false, false, ""))];
         var formatted = _rows.Select(r => r.Label).ToList();
 
-        _app = new Hex1bApp(_ =>
+        _app = TestHex1bApp.Create(_ =>
         {
             _state ??= new DotsiderState(_app!, Samples.HelloWorldDll) { CurrentTab = TabId.IlInspector };
             // Mirror DotsiderApp.Build: only the root build advances the generation.
@@ -383,7 +383,7 @@ public sealed class IlTreeVirtualizationTests : IDisposable
     {
         _workload = new Hex1bAppWorkloadAdapter();
         _terminal = Hex1bTerminal.CreateBuilder().WithWorkload(_workload).WithHeadless().WithDimensions(80, 24).Build();
-        _app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("t")),
+        _app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("t")),
             new Hex1bAppOptions { WorkloadAdapter = _workload });
         _state = new DotsiderState(_app, Samples.HelloWorldDll)
         {

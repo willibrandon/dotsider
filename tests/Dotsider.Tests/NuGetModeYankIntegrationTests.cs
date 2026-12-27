@@ -33,7 +33,7 @@ public class NuGetModeYankIntegrationTests : IDisposable
             .WithMouse()
             .Build();
         NuGetApp? nugetApp = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new NuGetState(_hex1bApp!, Samples.RichLibraryNupkg);

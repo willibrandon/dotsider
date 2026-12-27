@@ -34,7 +34,7 @@ public class NativeAotSessionSocketTests : IAsyncDisposable
             .WithDimensions(120, 30)
             .Build();
 
-        _app = new Hex1bApp(
+        _app = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DotsiderState(_app!, path, pendingMutations);

@@ -69,7 +69,7 @@ public sealed class MultiModuleResolutionTests
             Assert.AreSequenceEqual(File.ReadAllBytes(modulePath), module.Bytes);
 
             using var workload = new Hex1bAppWorkloadAdapter();
-            using var app = new Hex1bApp(
+            using var app = TestHex1bApp.Create(
                 _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
                 new Hex1bAppOptions { WorkloadAdapter = workload });
             using var state = new DotsiderState(app, manifestPath);

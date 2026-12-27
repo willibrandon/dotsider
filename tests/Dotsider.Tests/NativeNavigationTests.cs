@@ -21,7 +21,7 @@ public sealed class NativeNavigationTests : IDisposable
     {
         _workload = new Hex1bAppWorkloadAdapter();
         _terminal = Hex1bTerminal.CreateBuilder().WithWorkload(_workload).WithHeadless().WithDimensions(80, 24).Build();
-        _app = new Hex1bApp(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("t")),
+        _app = TestHex1bApp.Create(_ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("t")),
             new Hex1bAppOptions { WorkloadAdapter = _workload });
         return _app;
     }

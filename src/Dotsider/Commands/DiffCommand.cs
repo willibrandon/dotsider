@@ -2,8 +2,6 @@ using Dotsider.Core.Analysis;
 using Dotsider.Core.Analysis.Models;
 using Dotsider.Diagnostics;
 using Dotsider.Infrastructure;
-using Hex1b;
-using Hex1b.Diagnostics;
 using System.CommandLine;
 
 namespace Dotsider.Commands;
@@ -159,42 +157,22 @@ internal static class DiffCommand
                     "size-diff", s.CurrentTab + 1, s.FilterMode));
             });
 
-        var escAdapter = new EscapeTimeoutPresentationAdapter(
-            new ConsolePresentationAdapter(enableMouse: true),
-            TimeSpan.FromMilliseconds(escTimeoutMs));
-
-        var workload = new Hex1bAppWorkloadAdapter(escAdapter.Capabilities);
-        var terminalOptions = new Hex1bTerminalOptions
-        {
-            PresentationAdapter = escAdapter,
-            WorkloadAdapter = workload
-        };
-        terminalOptions.PresentationFilters.Add(new McpDiagnosticsPresentationFilter("dotsider-size-diff"));
-        await using var terminal = new Hex1bTerminal(terminalOptions);
-        escAdapter.Terminal = terminal;
-
-        var appOptions = new Hex1bAppOptions
-        {
-            WorkloadAdapter = workload,
-            Theme = DotsiderTheme.Create(),
-            EnableMouse = true
-        };
-
         SizeDiffApp? sizeDiffApp = null;
-        Hex1bApp? hex1bApp = null;
 
-        hex1bApp = new Hex1bApp(ctx =>
-        {
-            if (capturedState is null)
+        await using var terminal = DotsiderTerminal.Create(
+            DotsiderTerminal.CreateConsolePresentation(escTimeoutMs),
+            app => ctx =>
             {
-                var state = states.Add(new SizeDiffState(hex1bApp!, leftSource, rightSource));
-                capturedState = state;
-                sizeDiffApp = new SizeDiffApp(state);
-            }
+                if (capturedState is null)
+                {
+                    var state = states.Add(new SizeDiffState(app, leftSource, rightSource));
+                    capturedState = state;
+                    sizeDiffApp = new SizeDiffApp(state);
+                }
 
-            return sizeDiffApp!.Build(ctx);
-        }, appOptions);
-        using var appScope = hex1bApp;
+                return sizeDiffApp!.Build(ctx);
+            },
+            "dotsider-size-diff");
 
         diagnosticsListener.StartListening();
 
@@ -202,7 +180,7 @@ internal static class DiffCommand
 
         try
         {
-            await hex1bApp.RunAsync(ct);
+            await terminal.RunAsync(ct);
         }
         finally
         {
@@ -302,42 +280,22 @@ internal static class DiffCommand
                     "diff", s.CurrentTab + 1, s.FilterMode));
             });
 
-        var diffEscAdapter = new EscapeTimeoutPresentationAdapter(
-            new ConsolePresentationAdapter(enableMouse: true),
-            TimeSpan.FromMilliseconds(escTimeoutMs));
-
-        var diffWorkload = new Hex1bAppWorkloadAdapter(diffEscAdapter.Capabilities);
-        var diffTerminalOptions = new Hex1bTerminalOptions
-        {
-            PresentationAdapter = diffEscAdapter,
-            WorkloadAdapter = diffWorkload
-        };
-        diffTerminalOptions.PresentationFilters.Add(new McpDiagnosticsPresentationFilter("dotsider-diff"));
-        await using var diffTerminal = new Hex1bTerminal(diffTerminalOptions);
-        diffEscAdapter.Terminal = diffTerminal;
-
-        var diffAppOptions = new Hex1bAppOptions
-        {
-            WorkloadAdapter = diffWorkload,
-            Theme = DotsiderTheme.Create(),
-            EnableMouse = true
-        };
-
         DiffApp? diffApp = null;
-        Hex1bApp? diffHex1bApp = null;
 
-        diffHex1bApp = new Hex1bApp(ctx =>
-        {
-            if (capturedDiffState is null)
+        await using var terminal = DotsiderTerminal.Create(
+            DotsiderTerminal.CreateConsolePresentation(escTimeoutMs),
+            app => ctx =>
             {
-                var diffState = states.Add(new DiffState(diffHex1bApp!, leftAnalyzer, rightAnalyzer));
-                capturedDiffState = diffState;
-                diffApp = new DiffApp(diffState);
-            }
+                if (capturedDiffState is null)
+                {
+                    var diffState = states.Add(new DiffState(app, leftAnalyzer, rightAnalyzer));
+                    capturedDiffState = diffState;
+                    diffApp = new DiffApp(diffState);
+                }
 
-            return diffApp!.Build(ctx);
-        }, diffAppOptions);
-        using var appScope = diffHex1bApp;
+                return diffApp!.Build(ctx);
+            },
+            "dotsider-diff");
 
         diagnosticsListener.StartListening();
 
@@ -345,7 +303,7 @@ internal static class DiffCommand
 
         try
         {
-            await diffHex1bApp.RunAsync(ct);
+            await terminal.RunAsync(ct);
         }
         finally
         {

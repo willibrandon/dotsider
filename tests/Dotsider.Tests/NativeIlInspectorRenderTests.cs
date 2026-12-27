@@ -35,7 +35,7 @@ public sealed class NativeIlInspectorRenderTests : IDisposable
         _workload = new Hex1bAppWorkloadAdapter();
         _terminal = Hex1bTerminal.CreateBuilder().WithWorkload(_workload).WithHeadless().WithDimensions(120, 30).Build();
         DotsiderApp? app = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DotsiderState(_hex1bApp!, Samples.NativeAotConsoleExe!);
@@ -82,7 +82,7 @@ public sealed class NativeIlInspectorRenderTests : IDisposable
         _workload = new Hex1bAppWorkloadAdapter();
         _terminal = Hex1bTerminal.CreateBuilder().WithWorkload(_workload).WithHeadless().WithDimensions(160, 30).Build();
         DotsiderApp? app = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DotsiderState(_hex1bApp!, Samples.NativeAotConsoleExe!);
@@ -128,7 +128,7 @@ public sealed class NativeIlInspectorRenderTests : IDisposable
         _workload = new Hex1bAppWorkloadAdapter();
         _terminal = Hex1bTerminal.CreateBuilder().WithWorkload(_workload).WithHeadless().WithDimensions(160, 40).Build();
         DotsiderApp? app = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DotsiderState(_hex1bApp!, Samples.NativeAotConsoleExe!);

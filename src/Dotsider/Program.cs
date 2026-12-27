@@ -2,8 +2,6 @@ using Dotsider;
 using Dotsider.Commands;
 using Dotsider.Diagnostics;
 using Dotsider.Infrastructure;
-using Hex1b;
-using Hex1b.Diagnostics;
 using System.Collections.Concurrent;
 using System.CommandLine;
 using System.Text;
@@ -115,36 +113,17 @@ static async Task<int> RunTui(string[] args, string filePath)
                     s.SelectedDllEntry?.Name));
             });
 
-        var nugetEscAdapter = new EscapeTimeoutPresentationAdapter(
-            new ConsolePresentationAdapter(enableMouse: true),
-            TimeSpan.FromMilliseconds(parsed.EscapeTimeoutMs));
-
-        var nugetWorkload = new Hex1bAppWorkloadAdapter(nugetEscAdapter.Capabilities);
-        var nugetTerminalOptions = new Hex1bTerminalOptions
-        {
-            PresentationAdapter = nugetEscAdapter,
-            WorkloadAdapter = nugetWorkload
-        };
-        nugetTerminalOptions.PresentationFilters.Add(new McpDiagnosticsPresentationFilter("dotsider-nuget"));
-        await using var nugetTerminal = new Hex1bTerminal(nugetTerminalOptions);
-        nugetEscAdapter.Terminal = nugetTerminal;
-
-        var nugetAppOptions = new Hex1bAppOptions
-        {
-            WorkloadAdapter = nugetWorkload,
-            Theme = DotsiderTheme.Create(),
-            EnableMouse = true
-        };
-
         NuGetApp? nugetApp = null;
-        Hex1bApp? nugetHex1bApp = null;
 
-        nugetHex1bApp = new Hex1bApp(ctx =>
-        {
-            capturedNugetState ??= new NuGetState(nugetHex1bApp!, filePath);
-            nugetApp ??= new NuGetApp(capturedNugetState);
-            return nugetApp.Build(ctx);
-        }, nugetAppOptions);
+        await using var nugetTerminal = DotsiderTerminal.Create(
+            DotsiderTerminal.CreateConsolePresentation(parsed.EscapeTimeoutMs),
+            app => ctx =>
+            {
+                capturedNugetState ??= new NuGetState(app, filePath);
+                nugetApp ??= new NuGetApp(capturedNugetState);
+                return nugetApp.Build(ctx);
+            },
+            "dotsider-nuget");
 
         nugetListener.StartListening();
 
@@ -152,7 +131,7 @@ static async Task<int> RunTui(string[] args, string filePath)
 
         try
         {
-            await nugetHex1bApp.RunAsync();
+            await nugetTerminal.RunAsync();
         }
         finally
         {
@@ -165,14 +144,7 @@ static async Task<int> RunTui(string[] args, string filePath)
             }
             finally
             {
-                try
-                {
-                    CursorColorHelper.ResetCursorColor();
-                }
-                finally
-                {
-                    nugetHex1bApp.Dispose();
-                }
+                CursorColorHelper.ResetCursorColor();
             }
         }
 
@@ -186,42 +158,21 @@ static async Task<int> RunTui(string[] args, string filePath)
     await using var diagnosticsListener = new DotsiderDiagnosticsListener(
         () => capturedState);
 
-    var escAdapter = new EscapeTimeoutPresentationAdapter(
-        new ConsolePresentationAdapter(enableMouse: true),
-        TimeSpan.FromMilliseconds(parsed.EscapeTimeoutMs));
-
-    var workload = new Hex1bAppWorkloadAdapter(escAdapter.Capabilities);
-
-
-    var terminalOptions = new Hex1bTerminalOptions
-    {
-        PresentationAdapter = escAdapter,
-        WorkloadAdapter = workload
-    };
-    terminalOptions.PresentationFilters.Add(new McpDiagnosticsPresentationFilter("dotsider"));
-    await using var terminal = new Hex1bTerminal(terminalOptions);
-    escAdapter.Terminal = terminal;
-
-    var appOptions = new Hex1bAppOptions
-    {
-        WorkloadAdapter = workload,
-        Theme = DotsiderTheme.Create(),
-        EnableMouse = true
-    };
-
     DotsiderApp? dotsiderApp = null;
-    Hex1bApp? hex1bApp = null;
 
-    hex1bApp = new Hex1bApp(ctx =>
-    {
-        capturedState ??= new DotsiderState(hex1bApp!, filePath, pendingMutations)
+    await using var terminal = DotsiderTerminal.Create(
+        DotsiderTerminal.CreateConsolePresentation(parsed.EscapeTimeoutMs),
+        app => ctx =>
         {
-            CurrentTab = initialTab,
-            StringsMinLength = minStringLength
-        };
-        dotsiderApp ??= new DotsiderApp(capturedState);
-        return dotsiderApp.Build(ctx);
-    }, appOptions);
+            capturedState ??= new DotsiderState(app, filePath, pendingMutations)
+            {
+                CurrentTab = initialTab,
+                StringsMinLength = minStringLength
+            };
+            dotsiderApp ??= new DotsiderApp(capturedState);
+            return dotsiderApp.Build(ctx);
+        },
+        "dotsider");
 
     diagnosticsListener.StartListening();
 
@@ -267,7 +218,7 @@ static async Task<int> RunTui(string[] args, string filePath)
 
     try
     {
-        await hex1bApp.RunAsync();
+        await terminal.RunAsync();
     }
     finally
     {
@@ -278,14 +229,7 @@ static async Task<int> RunTui(string[] args, string filePath)
         try
         {
             CursorColorHelper.ResetCursorColor();
-            try
-            {
-                capturedState?.Dispose();
-            }
-            finally
-            {
-                hex1bApp.Dispose();
-            }
+            capturedState?.Dispose();
         }
         catch (Exception ex)
         {

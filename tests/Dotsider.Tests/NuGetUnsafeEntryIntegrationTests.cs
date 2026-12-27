@@ -59,7 +59,7 @@ public sealed class NuGetUnsafeEntryIntegrationTests(TestContext testContext)
             NuGetState? state = null;
             NuGetApp? nuGetApp = null;
             Hex1bApp? app = null;
-            app = new Hex1bApp(
+            app = TestHex1bApp.Create(
                 context =>
                 {
                     state ??= new NuGetState(app!, packagePath);
@@ -229,7 +229,7 @@ public sealed class NuGetUnsafeEntryIntegrationTests(TestContext testContext)
             NuGetState? state = null;
             NuGetApp? nuGetApp = null;
             Hex1bApp? app = null;
-            app = new Hex1bApp(
+            app = TestHex1bApp.Create(
                 context =>
                 {
                     state ??= new NuGetState(app!, packagePath);
@@ -343,7 +343,7 @@ public sealed class NuGetUnsafeEntryIntegrationTests(TestContext testContext)
                 .WithHeadless()
                 .WithDimensions(80, 24)
                 .Build();
-            using var app = new Hex1bApp(
+            using var app = TestHex1bApp.Create(
                 _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
                 new Hex1bAppOptions { WorkloadAdapter = workload });
             using var state = new NuGetState(app, packagePath);
@@ -401,7 +401,7 @@ public sealed class NuGetUnsafeEntryIntegrationTests(TestContext testContext)
                 .WithHeadless()
                 .WithDimensions(80, 24)
                 .Build();
-            using var app = new Hex1bApp(
+            using var app = TestHex1bApp.Create(
                 _ => Task.FromResult<Hex1bWidget>(new TextBlockWidget("test")),
                 new Hex1bAppOptions { WorkloadAdapter = workload });
             using var state = new NuGetState(app, packagePath);

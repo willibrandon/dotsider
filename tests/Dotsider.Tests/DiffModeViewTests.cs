@@ -27,7 +27,7 @@ public class DiffModeViewTests : IDisposable
             .WithDimensions(120, 30)
             .Build();
         DiffApp? diffApp = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DiffState(_hex1bApp!, Samples.RichLibraryDll, Samples.RichLibraryV2Dll);

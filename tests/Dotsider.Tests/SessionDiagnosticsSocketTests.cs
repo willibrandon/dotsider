@@ -47,7 +47,7 @@ public class SessionDiagnosticsSocketTests
         DotsiderState? state = null;
         Hex1bApp? app = null;
 
-        app = new Hex1bApp(
+        app = TestHex1bApp.Create(
             ctx =>
             {
                 state ??= new DotsiderState(app!, Samples.HelloWorldDll, pendingMutations);

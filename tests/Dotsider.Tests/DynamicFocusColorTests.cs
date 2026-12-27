@@ -31,7 +31,7 @@ public class DynamicFocusColorTests : IDisposable
             .WithDimensions(120, 30)
             .Build();
         DotsiderApp? dotsiderApp = null;
-        _hex1bApp = new Hex1bApp(
+        _hex1bApp = TestHex1bApp.Create(
             ctx =>
             {
                 _state ??= new DotsiderState(_hex1bApp!, Samples.HelloWorldDll);
