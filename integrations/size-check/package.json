@@ -15,8 +15,8 @@
     "validate": "node scripts/validate-generated.mjs"
   },
   "devDependencies": {
-    "@types/node": "24.3.0",
-    "typescript": "5.9.2"
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
   },
   "engines": {
     "node": ">=20"
