@@ -10,7 +10,7 @@ namespace Dotsider.Core.Analysis.Models;
 /// <param name="Assembly">The simple name of the assembly the method is defined in.</param>
 /// <param name="Method">The method's display form: <c>DeclaringType::Name signature</c>.</param>
 /// <param name="Token">The method's metadata token.</param>
-/// <param name="Symbols">The native symbols carrying the method's code — several mean generic instantiations, or a shared overload pool when ambiguous.</param>
+/// <param name="Symbols">The native symbols carrying the method's code — several mean generic instantiations or runtime async entry points, or a shared overload pool when ambiguous.</param>
 /// <param name="NativeSize">The native bytes the method owns outright, or 0 when its evidence is shared.</param>
 /// <param name="SharedCandidateSize">The size of the shared evidence pool when the correlation is ambiguous, otherwise 0.</param>
 /// <param name="MstatSize">The total mstat-reported native size, or 0 when no mstat sidecar was available.</param>

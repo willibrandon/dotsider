@@ -15,6 +15,8 @@ namespace Dotsider.Core.Analysis;
 /// recovered from the binary's own metadata (<see cref="RecoveredType"/>) and reports an exact
 /// match only when the join is unambiguous. Node-level prefixes (vtables, statics, frozen
 /// strings, dictionaries, data) are classified from their spelling before any join.
+/// Runtime async adds a second symbol for one method, spelled
+/// <c>{mangledType}__&lt;AsyncCallable&gt;{mangledType}__{method}</c>, which joins to that method.
 /// </summary>
 internal sealed class IlcNameDemangler
 {
@@ -22,7 +24,22 @@ internal sealed class IlcNameDemangler
     /// <param name="ManagedName">The managed name joined from recovered metadata, or null when no join exists — heuristics never populate it. Overloads share a name, so precision lives in <paramref name="IsExactMatch"/>.</param>
     /// <param name="Kind">The classified symbol kind.</param>
     /// <param name="IsExactMatch">Whether <paramref name="ManagedName"/> identifies exactly one recovered member.</param>
-    internal readonly record struct Result(string? ManagedName, NativeSymbolKind Kind, bool IsExactMatch);
+    /// <param name="Entry">Which of the method's native entry points the symbol is.</param>
+    internal readonly record struct Result(
+        string? ManagedName, NativeSymbolKind Kind, bool IsExactMatch, MethodEntry Entry = MethodEntry.Declared);
+
+    /// <summary>The native entry points that ILC can emit for one task-returning method.</summary>
+    internal enum MethodEntry
+    {
+        /// <summary>The method under its declared signature.</summary>
+        Declared,
+
+        /// <summary>The runtime async calling convention (<c>&lt;AsyncCallable&gt;</c>).</summary>
+        AsyncCallable,
+
+        /// <summary>A thunk that awaits the method and discards its result (<c>&lt;ReturnDroppingAsync&gt;</c>).</summary>
+        ReturnDroppingAsync,
+    }
 
     /// <summary>A method-key join: the shared display name and whether the key is ambiguous.</summary>
     /// <param name="Name">The managed display name, or null when a sanitization collision leaves no single name.</param>
@@ -65,18 +82,51 @@ internal sealed class IlcNameDemangler
         if (TryClassifyNode(symbol, out var nodeResult)) return nodeResult;
 
         // A function: strip generic/constructed <…> scopes, then join against known methods.
-        var flat = StripScopes(symbol);
+        if (!TryUnwrapAsyncEntry(symbol, out var flat, out var entry))
+            flat = StripScopes(symbol);
 
         if (_methodByKey.TryGetValue(flat, out var join) && join.Name is not null)
-            return new Result(join.Name, NativeSymbolKind.Function, !join.Ambiguous);
+            return new Result(join.Name, NativeSymbolKind.Function, !join.Ambiguous, entry);
 
         // Overload disambiguation suffix (_0, _1, …) that metadata cannot distinguish.
         var deSuffixed = StripTrailingOverloadSuffix(flat);
         if (deSuffixed is not null && _methodByKey.TryGetValue(deSuffixed, out var overload) && overload.Name is not null)
-            return new Result(overload.Name, NativeSymbolKind.Function, false);
+            return new Result(overload.Name, NativeSymbolKind.Function, false, entry);
 
         // No join: heuristics never claim a managed name — the raw name stays the display.
         return new Result(null, NativeSymbolKind.Function, false);
+    }
+
+    /// <summary>
+    /// Unwraps <c>{type}__&lt;{prefix}&gt;{type}__{method}</c>, the spelling of a runtime async entry
+    /// point, to the scope-free <c>{type}__{method}</c>. Both types must agree, which rejects symbols
+    /// that only mention an async entry point: unboxing and resumption stubs, and unwind or
+    /// exception data.
+    /// </summary>
+    private static bool TryUnwrapAsyncEntry(string symbol, out string flat, out MethodEntry entry)
+    {
+        return TryUnwrap("__<AsyncCallable>", MethodEntry.AsyncCallable, out flat, out entry)
+            || TryUnwrap("__<ReturnDroppingAsync>", MethodEntry.ReturnDroppingAsync, out flat, out entry);
+
+        bool TryUnwrap(string marker, MethodEntry kind, out string flat, out MethodEntry entry)
+        {
+            var at = symbol.IndexOf(marker, StringComparison.Ordinal);
+            if (at > 0)
+            {
+                var owner = StripScopes(symbol[..at]);
+                var method = StripScopes(symbol[(at + marker.Length)..]);
+                if (method.StartsWith($"{owner}__", StringComparison.Ordinal))
+                {
+                    flat = method;
+                    entry = kind;
+                    return true;
+                }
+            }
+
+            flat = "";
+            entry = MethodEntry.Declared;
+            return false;
+        }
     }
 
     /// <summary>Expands ILC assembly monikers for display (e.g. <c>S_P_CoreLib</c> → <c>System.Private.CoreLib</c>).</summary>
@@ -131,7 +181,9 @@ internal sealed class IlcNameDemangler
             return true;
         }
 
-        if (symbol.StartsWith("__unbox", StringComparison.Ordinal) || symbol.Contains("unwind", StringComparison.Ordinal))
+        if (symbol.StartsWith("__unbox", StringComparison.Ordinal)
+            || symbol.Contains("unwind", StringComparison.Ordinal)
+            || IsCompilerStub(symbol))
         {
             result = new Result(null, NativeSymbolKind.Stub, false);
             return true;
@@ -140,6 +192,15 @@ internal sealed class IlcNameDemangler
         result = default;
         return false;
     }
+
+    /// <summary>
+    /// Whether the method half of the symbol carries a prefix ILC gives the stubs it generates:
+    /// unboxing, runtime async resumption, or reflection invocation.
+    /// </summary>
+    private static bool IsCompilerStub(string s) =>
+        s.Contains("__<unbox>", StringComparison.Ordinal)
+        || s.Contains("__<Resume>", StringComparison.Ordinal)
+        || s.Contains("__<DynamicInvoke>", StringComparison.Ordinal);
 
     private static bool IsStatics(string s) =>
         s.Contains("__GCSTATICS", StringComparison.Ordinal)

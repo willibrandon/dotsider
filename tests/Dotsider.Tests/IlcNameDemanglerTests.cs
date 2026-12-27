@@ -93,6 +93,9 @@ public class IlcNameDemanglerTests
     [DataRow("__readonlydata_SomeMethod", NativeSymbolKind.Data)]
     [DataRow("_MyModule__Str_48656C6C6F", NativeSymbolKind.FrozenObject)]
     [DataRow("__unbox_SomeType", NativeSymbolKind.Stub)]
+    [DataRow("<Boxed>App_Point__<unbox>App_Point__ToString", NativeSymbolKind.Stub)]
+    [DataRow("Internal_CompilerGenerated__Module___<Resume>App_Worker__<AsyncCallable>App_Worker__RunAsync", NativeSymbolKind.Stub)]
+    [DataRow("Internal_CompilerGenerated__Module___<DynamicInvoke>None<Bool>", NativeSymbolKind.Stub)]
     public void Demangle_NodePrefixes_Classify(string symbol, NativeSymbolKind expected)
     {
         var result = Build().Demangle(symbol);
@@ -179,6 +182,81 @@ public class IlcNameDemanglerTests
         var result = d.Demangle("App_T__op_Add");
 
         // Ambiguous key → no confident managed name via the exact path.
+        Assert.IsFalse(result.IsExactMatch);
+    }
+
+    /// <summary>
+    /// Verifies runtime async symbols join to their method, using spellings from a .NET 11
+    /// Native AOT build: plain, generic type, nested generic type, generic method, lambda,
+    /// local function, and explicit interface implementation.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow("Net11.Probe.Probe", "SumCoreAsync",
+        "Probe_Net11_Probe_Probe__<AsyncCallable>Probe_Net11_Probe_Probe__SumCoreAsync")]
+    [DataRow("Net11.Probe.Gen`1", "EchoAsync",
+        "Probe_Net11_Probe_Gen_1<System___Canon>__<AsyncCallable>Probe_Net11_Probe_Gen_1__EchoAsync")]
+    [DataRow("Net11.Probe.Gen`1+Inner", "InnerAsync",
+        "Probe_Net11_Probe_Gen_1_Inner<System___Canon>__<AsyncCallable>Probe_Net11_Probe_Gen_1_Inner__InnerAsync")]
+    [DataRow("Net11.Probe.Probe", "GenAsync",
+        "Probe_Net11_Probe_Probe__<AsyncCallable>Probe_Net11_Probe_Probe__GenAsync<Int32>")]
+    [DataRow("Net11.Probe.Probe+<>c", "<G>b__11_0",
+        "Probe_Net11_Probe_Probe___c__<AsyncCallable>Probe_Net11_Probe_Probe___c___G_b__11_0")]
+    [DataRow("Net11.Probe.Probe", "<H>g__Local|12_0",
+        "Probe_Net11_Probe_Probe__<AsyncCallable>Probe_Net11_Probe_Probe___H_g__Local_12_0")]
+    [DataRow("Net11.Probe.Explicit", "Net11.Probe.IWork.RunAsync",
+        "Probe_Net11_Probe_Explicit__<AsyncCallable>Probe_Net11_Probe_Explicit__Net11_Probe_IWork_RunAsync")]
+    public void Demangle_AsyncCallable_JoinsMethodExactly(string type, string method, string symbol)
+    {
+        var result = Build(new RecoveredType(type, [method], "Probe")).Demangle(symbol);
+
+        Assert.AreEqual($"{type}.{method}", result.ManagedName);
+        Assert.AreEqual(NativeSymbolKind.Function, result.Kind);
+        Assert.IsTrue(result.IsExactMatch);
+        Assert.AreEqual(IlcNameDemangler.MethodEntry.AsyncCallable, result.Entry);
+    }
+
+    /// <summary>Verifies a runtime async overload keeps its suffix semantics: named, never exact.</summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void Demangle_AsyncCallableOverloadSuffix_ResolvesNonExact()
+    {
+        var d = Build(new RecoveredType("Net11.Probe.Probe", ["OverAsync"], "Probe"));
+
+        var result = d.Demangle("Probe_Net11_Probe_Probe__<AsyncCallable>Probe_Net11_Probe_Probe__OverAsync_0");
+
+        Assert.AreEqual("Net11.Probe.Probe.OverAsync", result.ManagedName);
+        Assert.IsFalse(result.IsExactMatch);
+    }
+
+    /// <summary>Verifies the result-discarding thunk joins to the method it awaits.</summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void Demangle_ReturnDroppingAsync_JoinsMethod()
+    {
+        var d = Build(new RecoveredType("App.Worker", ["RunAsync"], "App"));
+
+        var result = d.Demangle("App_App_Worker__<ReturnDroppingAsync>App_App_Worker__RunAsync");
+
+        Assert.AreEqual("App.Worker.RunAsync", result.ManagedName);
+        Assert.AreEqual(IlcNameDemangler.MethodEntry.ReturnDroppingAsync, result.Entry);
+    }
+
+    /// <summary>
+    /// Verifies symbols that only mention an async entry point (a resumption stub, an unboxing
+    /// stub, exception data) are not mistaken for the method's code.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow("Internal_CompilerGenerated__Module___<Resume>Probe_SWork__<AsyncCallable>Probe_SWork__RunAsync")]
+    [DataRow("<Boxed>Probe_SWork__<unbox>Probe_SWork__<AsyncCallable>Probe_SWork__RunAsync")]
+    [DataRow("__ehinfo_Probe_SWork__<AsyncCallable>Probe_SWork__RunAsync")]
+    [DataRow("_lsda0Probe_SWork__<AsyncCallable>Probe_SWork__RunAsync")]
+    public void Demangle_SymbolMentioningAsyncEntry_ClaimsNoManagedName(string symbol)
+    {
+        var result = Build(new RecoveredType("SWork", ["RunAsync"], "Probe")).Demangle(symbol);
+
+        Assert.IsNull(result.ManagedName);
         Assert.IsFalse(result.IsExactMatch);
     }
 

@@ -203,7 +203,7 @@ public static class ReadyToRunCorrelationQuery
 
         return new ReadyToRunMethodReport(
             availability, entry.AssemblyName, entry.Mvid,
-            $"{entry.DeclaringType}::{entry.Name}{entry.Signature}", entry.Token,
+            MethodSignatureDisplay.Format($"{entry.DeclaringType}::{entry.Name}", entry.Signature), entry.Token,
             info?.IsComposite ?? false,
             info?.IsComposite == true ? entry.AssemblyName : null,
             entry.IsGenericInstantiation, entry.InstantiationDisplay,
@@ -219,7 +219,7 @@ public static class ReadyToRunCorrelationQuery
         var (il, ilInstructions) = DisassembleIl(analyzer, method.Token);
         return new ReadyToRunMethodReport(
             availability, analyzer.AssemblyName ?? "",
-            Guid.Empty, $"{method.DeclaringType}::{method.Name}{method.Signature}", method.Token,
+            Guid.Empty, MethodSignatureDisplay.Format($"{method.DeclaringType}::{method.Name}", method.Signature), method.Token,
             analyzer.ReadyToRunInfo?.IsComposite ?? false, null,
             IsGenericInstantiation: false, InstantiationDisplay: null,
             Ranges: [], NativeSize: 0, il, ilInstructions,

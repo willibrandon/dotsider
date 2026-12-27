@@ -1,4 +1,5 @@
 using Dotsider.Core.Analysis.Models;
+using System.Reflection;
 
 namespace Dotsider.Core.Analysis;
 
@@ -12,7 +13,8 @@ namespace Dotsider.Core.Analysis;
 /// The join is grouped by <c>(assembly, declaring type, method name)</c>: ILC's mangling
 /// collapses signatures, so overloads form one evidence pool that no single candidate
 /// owns. A single-method group owns its evidence (<see cref="MethodCorrelationStatus.CorrelatedExact"/>,
-/// several symbols meaning generic instantiations); a multi-method group is shared
+/// several symbols meaning generic instantiations or runtime async entry points, with the
+/// compiled body ahead of its thunks); a multi-method group is shared
 /// (<see cref="MethodCorrelationStatus.CorrelatedAmbiguous"/>), reported on every sibling
 /// but counted once in <see cref="TotalCorrelatedSize"/>. Overload-suffix assignment
 /// (<c>_0</c>/<c>_1</c>) is never guessed — the same policy the demangler applies.
@@ -177,7 +179,7 @@ public sealed class ManagedNativeIndex
 
                 if (lookup.GroupsByDisplayName.TryGetValue(result.ManagedName, out var group))
                 {
-                    group.Symbols.Add(symbol);
+                    (group.IsBody(result.Entry) ? group.Symbols : group.ThunkSymbols).Add(symbol);
                     break;
                 }
             }
@@ -204,6 +206,9 @@ public sealed class ManagedNativeIndex
 
         foreach (var group in groups)
         {
+            // Consumers with room for one symbol take the first, so thunks follow the bodies.
+            group.Symbols.AddRange(group.ThunkSymbols);
+
             var hasSymbols = group.Symbols.Count > 0;
             var hasMstat = group.MstatRows.Count > 0;
             // mstat sizes are authoritative when present; symbol sizes may be
@@ -325,6 +330,17 @@ public sealed class ManagedNativeIndex
         public string AssemblyName { get; } = assemblyName;
         public List<MethodDefInfo> Methods { get; } = [];
         public List<NativeSymbol> Symbols { get; } = [];
+        public List<NativeSymbol> ThunkSymbols { get; } = [];
         public List<MstatMethod> MstatRows { get; } = [];
+
+        /// <summary>
+        /// Whether an entry point holds the methods' compiled IL rather than a thunk to it. ILC
+        /// compiles a runtime async method's IL under its async entry point and every other
+        /// method's under the declared one.
+        /// </summary>
+        public bool IsBody(IlcNameDemangler.MethodEntry entry) =>
+            entry == (Methods.TrueForAll(m => m.ImplAttributes.HasFlag(MethodImplAttributes.Async))
+                ? IlcNameDemangler.MethodEntry.AsyncCallable
+                : IlcNameDemangler.MethodEntry.Declared);
     }
 }

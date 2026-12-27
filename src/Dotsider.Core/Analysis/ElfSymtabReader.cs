@@ -4,11 +4,13 @@ using System.Text;
 namespace Dotsider.Core.Analysis;
 
 /// <summary>
-/// Reads the named data symbols — <c>STT_OBJECT</c> entries — from an ELF <c>.symtab</c>, with
-/// their exact <c>st_size</c>. This is the data pass beside the DWARF function walk: method
-/// tables, frozen objects, statics, and the other ILC data nodes live here under their mangled
-/// names, which the facade's demangler classifies. Undefined, unnamed, and reserved-section
-/// entries are skipped; a malformed table yields the symbols parsed before the damage.
+/// Reads the named functions (<c>STT_FUNC</c>) and data symbols (<c>STT_OBJECT</c>) from an ELF
+/// <c>.symtab</c>, with their exact <c>st_size</c>. This pass runs beside the DWARF function walk.
+/// ILC writes DWARF only for methods with source lines, so compiler-generated methods appear only
+/// here, as do method tables, frozen objects, statics, and the other ILC data nodes. The facade
+/// merges functions found by both passes and demangles every name. Undefined, unnamed, and
+/// reserved-section entries are skipped; a malformed table yields the symbols parsed before the
+/// damage.
 /// </summary>
 internal static class ElfSymtabReader
 {
@@ -16,16 +18,17 @@ internal static class ElfSymtabReader
     private const uint ShtSymTab = 2;
     private const ushort ShnLoReserve = 0xFF00;
     private const byte SttObject = 1;
+    private const byte SttFunc = 2;
     private const int MaxSymbols = 1 << 20;
 
     /// <summary>
-    /// Reads the data symbols from <paramref name="symbolBytes"/>' symbol table, mapping each
+    /// Reads the function and data symbols from <paramref name="symbolBytes"/>' symbol table, mapping each
     /// address through <paramref name="imageSections"/> — the analyzed image's sections — so
     /// file offsets point into the image even when the symbols come from a sidecar.
     /// </summary>
     /// <param name="symbolBytes">The bytes carrying <c>.symtab</c> (the image or its sidecar).</param>
     /// <param name="imageSections">The analyzed image's sections, for address mapping.</param>
-    public static IReadOnlyList<RawNativeSymbol> ReadDataSymbols(
+    public static IReadOnlyList<RawNativeSymbol> ReadSymbols(
         ReadOnlySpan<byte> symbolBytes, IReadOnlyList<ElfSection> imageSections)
     {
         var result = new List<RawNativeSymbol>();
@@ -65,7 +68,8 @@ internal static class ElfSymtabReader
             for (var i = 1; i < count; i++) // entry 0 is the reserved null symbol
             {
                 var entry = symbolBytes.Slice(symbolOffset + i * SymbolSize, SymbolSize);
-                if ((entry[4] & 0xF) != SttObject) continue;
+                var type = entry[4] & 0xF;
+                if (type is not (SttObject or SttFunc)) continue;
 
                 var sectionIndex = BinaryPrimitives.ReadUInt16LittleEndian(entry[6..]);
                 if (sectionIndex == 0 || sectionIndex >= ShnLoReserve) continue;
@@ -86,7 +90,7 @@ internal static class ElfSymtabReader
                     FileOffset: mapped ? fileOffset : null,
                     Section: mapped ? sectionName : null,
                     Size: size,
-                    IsData: true,
+                    IsData: type == SttObject,
                     IsBoundary: false,
                     SourceFile: null,
                     Line: null));

@@ -382,7 +382,7 @@ public static class NativeSymbolReader
 
         var raw = new List<RawNativeSymbol>();
         ReadDwarfFunctions(symbolBytes, imageSections, raw);
-        raw.AddRange(ElfSymtabReader.ReadDataSymbols(symbolBytes, imageSections));
+        raw.AddRange(ElfSymtabReader.ReadSymbols(symbolBytes, imageSections));
 
         return raw.Count > 0
             ? Build(raw, demangler, NativeSymbolSource.Dwarf, NativeSymbolStatus.Loaded, symbolPath, diagnostic, arch)
@@ -729,7 +729,7 @@ public static class NativeSymbolReader
                 managedName = demangled.ManagedName;
                 exact = demangled.IsExactMatch;
 
-                if (kind == NativeSymbolKind.Function && p.IsData)
+                if (kind is NativeSymbolKind.Function or NativeSymbolKind.Stub && p.IsData)
                 {
                     // A data-section record that is neither a recognized ILC node nor a managed
                     // join is an unrelated global (import thunks, CRT state). Promote a
@@ -741,7 +741,7 @@ public static class NativeSymbolReader
                         continue;
                     }
 
-                    if (kind == NativeSymbolKind.Function)
+                    if (kind is NativeSymbolKind.Function or NativeSymbolKind.Stub)
                         kind = NativeSymbolKind.Data;
                 }
             }
@@ -791,7 +791,7 @@ public static class NativeSymbolReader
         for (var i = 0; i < aliases.Count; i++)
         {
             var candidate = demangler.Demangle(aliases[i]);
-            if (candidate.Kind == NativeSymbolKind.Function) continue;
+            if (candidate.Kind is NativeSymbolKind.Function or NativeSymbolKind.Stub) continue;
 
             var promoted = aliases[i];
             aliases[i] = primary.Name;

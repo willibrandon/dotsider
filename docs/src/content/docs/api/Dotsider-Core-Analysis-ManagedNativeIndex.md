@@ -159,7 +159,8 @@ public MethodCorrelation? FindByNativeSymbol(NativeSymbol symbol)
 The join is grouped by `(assembly, declaring type, method name)`: ILC's mangling
 collapses signatures, so overloads form one evidence pool that no single candidate
 owns. A single-method group owns its evidence ([CorrelatedExact](/api/dotsider.core.analysis.models.methodcorrelationstatus.correlatedexact/),
-several symbols meaning generic instantiations); a multi-method group is shared
+several symbols meaning generic instantiations or runtime async entry points, with the
+compiled body ahead of its thunks); a multi-method group is shared
 ([CorrelatedAmbiguous](/api/dotsider.core.analysis.models.methodcorrelationstatus.correlatedambiguous/)), reported on every sibling
 but counted once in [TotalCorrelatedSize](/api/dotsider.core.analysis.managednativeindex.totalcorrelatedsize/). Overload-suffix assignment
 (`_0`/`_1`) is never guessed — the same policy the demangler applies.
