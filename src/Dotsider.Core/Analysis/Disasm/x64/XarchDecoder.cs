@@ -96,6 +96,8 @@ internal static class XarchDecoder
             && XarchTables.HasEntry(map, XarchTables.Pp66, opcode);
         var effOp = EffectiveOperandSize(entry, p, p.OpSize && !op66Mandatory);
 
+        if (map == XarchTables.MapOneByte) mnemonic = SizedMnemonic(mnemonic, opcode, effOp);
+
         // movd becomes movq under REX.W (the GPR operand is 64-bit).
         if (mnemonic == "movd" && p.RexW) mnemonic = "movq";
 
@@ -284,12 +286,48 @@ internal static class XarchDecoder
             : primary with { Mnemonic = group.Mnemonic, Flags = primary.Flags | group.Flags };
     }
 
+    /// <summary>
+    /// Resolves the operand size in bytes. REX.W takes precedence over 0x66, which takes precedence
+    /// over the row's default. The order decides instruction length as well as register names: a
+    /// near branch or an <c>Iz</c> immediate is 16-bit only when 0x66 applies, so the padded
+    /// <c>66 66 48 E8 rel32</c> call to <c>__tls_get_addr</c> keeps its 32-bit displacement.
+    /// </summary>
     private static int EffectiveOperandSize(OpEntry entry, Prefixes p, bool opSize16)
     {
-        if ((entry.Flags & OpFlags.Force64) != 0) return 8;
-        if ((entry.Flags & OpFlags.Default64) != 0) return opSize16 ? 2 : 8;
-        return p.RexW ? 8 : opSize16 ? 2 : 4;
+        if (p.RexW || (entry.Flags & OpFlags.Force64) != 0) return 8;
+        if (opSize16) return 2;
+        return (entry.Flags & OpFlags.Default64) != 0 ? 8 : 4;
     }
+
+    /// <summary>
+    /// Names the one-byte opcodes whose operands are implicit, so the mnemonic is the only place the
+    /// operand size shows (<c>48 98</c> is <c>cdqe</c>, not <c>cwde</c>). The table rows hold the
+    /// 32-bit names. Port I/O has no 64-bit form, so <c>insd</c>/<c>outsd</c> ignore REX.W.
+    /// </summary>
+    private static string SizedMnemonic(string mnemonic, int opcode, int opSize) => (opcode, opSize) switch
+    {
+        (0x6D, 2) => "insw",
+        (0x6F, 2) => "outsw",
+        (0x98, 2) => "cbw",
+        (0x98, 8) => "cdqe",
+        (0x99, 2) => "cwd",
+        (0x99, 8) => "cqo",
+        (0xA5, 2) => "movsw",
+        (0xA5, 8) => "movsq",
+        (0xA7, 2) => "cmpsw",
+        (0xA7, 8) => "cmpsq",
+        (0xAB, 2) => "stosw",
+        (0xAB, 8) => "stosq",
+        (0xAD, 2) => "lodsw",
+        (0xAD, 8) => "lodsq",
+        (0xAF, 2) => "scasw",
+        (0xAF, 8) => "scasq",
+        (0xCA or 0xCB, 2) => "retfw",
+        (0xCA or 0xCB, 8) => "retfq",
+        (0xCF, 2) => "iretw",
+        (0xCF, 8) => "iretq",
+        _ => mnemonic,
+    };
 
     private static void DecodeOperand(
         OperandKind kind, ref NativeCodeReader r, byte modrm, OperandContext ctx,
@@ -552,7 +590,7 @@ internal static class XarchDecoder
 
     private static NativeFlowKind ClassifyFlow(string mnemonic, List<NativeOperand> operands)
     {
-        if (mnemonic is "ret" or "retf" or "iret" or "sysret") return NativeFlowKind.Return;
+        if (mnemonic is "ret" or "sysret" || IsFarReturn(mnemonic)) return NativeFlowKind.Return;
         var hasRel = operands.Any(o => o.Kind == NativeOperandKind.RelativeTarget);
         if (mnemonic == "call") return hasRel ? NativeFlowKind.Call : NativeFlowKind.IndirectCall;
         if (mnemonic == "jmp") return hasRel ? NativeFlowKind.Jump : NativeFlowKind.IndirectJump;
@@ -560,6 +598,9 @@ internal static class XarchDecoder
         if (mnemonic is "loop" or "loope" or "loopne" or "jrcxz") return NativeFlowKind.ConditionalBranch;
         return NativeFlowKind.Sequential;
     }
+
+    private static bool IsFarReturn(string mnemonic) =>
+        mnemonic is "retf" or "retfw" or "retfq" or "iret" or "iretw" or "iretq";
 
     private static NativeInstructionCategory ClassifyCategory(
         string mnemonic, int opcode, int map, List<NativeOperand> operands)
@@ -572,7 +613,7 @@ internal static class XarchDecoder
             return NativeInstructionCategory.System;
         }
 
-        if (mnemonic is "call" or "jmp" or "ret" or "retf" or "iret" || (mnemonic.Length > 1 && mnemonic[0] == 'j')
+        if (mnemonic is "call" or "jmp" or "ret" || IsFarReturn(mnemonic) || (mnemonic.Length > 1 && mnemonic[0] == 'j')
             || mnemonic is "loop" or "loope" or "loopne" or "jrcxz")
         {
             return NativeInstructionCategory.Control;

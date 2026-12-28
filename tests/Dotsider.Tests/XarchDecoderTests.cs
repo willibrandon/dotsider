@@ -92,6 +92,89 @@ public class XarchDecoderTests
         Assert.AreEqual(NativeFlowKind.IndirectJump, jmpIndirect.Flow);
     }
 
+    /// <summary>
+    /// Verifies the padded thread-static call a Linux shared library makes to <c>__tls_get_addr</c>
+    /// decodes as one 8-byte call, and that the load after it stays in sync. REX.W takes precedence
+    /// over 0x66, so the displacement is 32-bit.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void Disassemble_TlsGetAddrCall_KeepsRel32AndStaysInSync()
+    {
+        byte[] code = [0x66, 0x66, 0x48, 0xE8, 0x03, 0x4C, 0xF0, 0xFF, 0x4C, 0x8B, 0x30, 0x4D, 0x85, 0xF6];
+        var insns = NativeDisassembler.Disassemble(code, 0x10BDD5, NativeArchitecture.X64);
+
+        Assert.HasCount(3, insns);
+        Assert.AreEqual("call", insns[0].Mnemonic);
+        Assert.AreEqual(8, insns[0].Length);
+        Assert.AreEqual(0x109E0UL, insns[0].TargetAddress);
+        Assert.AreEqual(NativeFlowKind.Call, insns[0].Flow);
+        Assert.AreEqual("mov r14, qword ptr [rax]", $"{insns[1].Mnemonic} {insns[1].OperandText}");
+        Assert.AreEqual("test r14, r14", $"{insns[2].Mnemonic} {insns[2].OperandText}");
+    }
+
+    /// <summary>
+    /// Verifies REX.W takes precedence over 0x66 for every instruction that is 64-bit by default:
+    /// branches and immediates keep their 32-bit field, and push/pop keep their 64-bit register.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow("jmp", "0x1017", new byte[] { 0x66, 0x48, 0xE9, 0x10, 0x00, 0x00, 0x00 })]
+    [DataRow("je", "0x1018", new byte[] { 0x66, 0x48, 0x0F, 0x84, 0x10, 0x00, 0x00, 0x00 })]
+    [DataRow("push", "0x44332211", new byte[] { 0x66, 0x48, 0x68, 0x11, 0x22, 0x33, 0x44 })]
+    [DataRow("push", "rax", new byte[] { 0x66, 0x48, 0x50 })]
+    [DataRow("pop", "rax", new byte[] { 0x66, 0x48, 0x58 })]
+    [DataRow("push", "qword ptr [rax]", new byte[] { 0x66, 0x48, 0xFF, 0x30 })]
+    [DataRow("push", "ax", new byte[] { 0x66, 0x50 })]
+    [DataRow("push", "0x2211", new byte[] { 0x66, 0x68, 0x11, 0x22 })]
+    public void Decode_Default64_RexWOverridesOperandSizePrefix(string mnemonic, string operands, byte[] code)
+    {
+        var insn = One(0x1000, code);
+        Assert.AreEqual(mnemonic, insn.Mnemonic);
+        Assert.AreEqual(operands, insn.OperandText);
+        Assert.AreEqual(code.Length, insn.Length);
+    }
+
+    /// <summary>
+    /// Verifies instructions with implicit operands are named for their operand size, since the
+    /// mnemonic is the only place a reader can see it.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow((byte)0x98, "cbw", "cwde", "cdqe")]
+    [DataRow((byte)0x99, "cwd", "cdq", "cqo")]
+    [DataRow((byte)0xA5, "movsw", "movsd", "movsq")]
+    [DataRow((byte)0xA7, "cmpsw", "cmpsd", "cmpsq")]
+    [DataRow((byte)0xAB, "stosw", "stosd", "stosq")]
+    [DataRow((byte)0xAD, "lodsw", "lodsd", "lodsq")]
+    [DataRow((byte)0xAF, "scasw", "scasd", "scasq")]
+    [DataRow((byte)0x6D, "insw", "insd", "insd")]
+    [DataRow((byte)0x6F, "outsw", "outsd", "outsd")]
+    [DataRow((byte)0xCB, "retfw", "retf", "retfq")]
+    [DataRow((byte)0xCF, "iretw", "iret", "iretq")]
+    public void Decode_ImplicitOperands_MnemonicNamesOperandSize(
+        byte opcode, string size16, string size32, string size64)
+    {
+        Assert.AreEqual(size16, One(0x1000, 0x66, opcode).Mnemonic);
+        Assert.AreEqual(size32, One(0x1000, opcode).Mnemonic);
+        Assert.AreEqual(size64, One(0x1000, 0x48, opcode).Mnemonic);
+        Assert.AreEqual(size64, One(0x1000, 0x66, 0x48, opcode).Mnemonic);
+    }
+
+    /// <summary>Verifies a sized string instruction keeps its rep prefix and a sized far return still ends flow.</summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void Decode_SizedMnemonics_KeepRepPrefixAndReturnFlow()
+    {
+        Assert.AreEqual("rep movsq", One(0x1000, 0xF3, 0x48, 0xA5).Mnemonic);
+
+        foreach (var insn in new[] { One(0x1000, 0x48, 0xCF), One(0x1000, 0x48, 0xCB) })
+        {
+            Assert.AreEqual(NativeFlowKind.Return, insn.Flow);
+            Assert.AreEqual(NativeInstructionCategory.Control, insn.Category);
+        }
+    }
+
     /// <summary>Verifies the enumerated runtime/system instructions decode to real mnemonics.</summary>
     [TestMethod]
     [Timeout(30_000, CooperativeCancellation = true)]

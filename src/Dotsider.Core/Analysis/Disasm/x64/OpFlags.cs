@@ -16,7 +16,7 @@ internal enum OpFlags : byte
     /// <summary><see cref="OpEntry.GroupOrTuple"/> indexes the group table by ModRM.reg.</summary>
     Group = 2,
 
-    /// <summary>Default operand size is 64-bit in long mode (push/pop/call/jmp/branch); 66 → 16-bit.</summary>
+    /// <summary>Default operand size is 64-bit in long mode (push/pop/call/jmp/branch); 66 without REX.W → 16-bit.</summary>
     Default64 = 4,
 
     /// <summary>Operand size is forced to 64-bit regardless of prefixes/REX.W.</summary>

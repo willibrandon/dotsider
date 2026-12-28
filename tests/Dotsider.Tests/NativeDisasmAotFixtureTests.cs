@@ -52,6 +52,39 @@ public class NativeDisasmAotFixtureTests
         Assert.IsGreaterThan(0, checkedFns, "no managed functions were available to check");
     }
 
+    /// <summary>
+    /// Verifies thread-static access in a real Linux x64 shared library. The compiler pads each call
+    /// to <c>__tls_get_addr</c> as <c>66 66 48 E8 rel32</c> after a <c>66 48 8D 3D</c> lea, and every
+    /// one must decode as an 8-byte call to the same import stub.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void NativeAotLibrary_ThreadStaticCalls_ShareOneTarget()
+    {
+        TestSkip.When(Samples.NativeAotLibraryBinary is null, "NativeAOT library sample was not built");
+        using var analyzer = new AssemblyAnalyzer(Samples.NativeAotLibraryBinary!);
+        TestSkip.When(!OperatingSystem.IsLinux() || ArchOf(analyzer) != NativeArchitecture.X64,
+            "The padded __tls_get_addr call is specific to Linux x64.");
+
+        var symbols = analyzer.NativeSymbols;
+        Assert.IsNotNull(symbols);
+        var raw = analyzer.RawBytes;
+        byte[] paddedCall = [0x66, 0x66, 0x48, 0xE8];
+        var calls = new List<NativeInstruction>();
+        foreach (var s in symbols.Symbols.Where(s => s.Kind == NativeSymbolKind.Function && s.Size > 0
+                     && s.FileOffset is { } offset && offset + s.Size <= raw.Length))
+        {
+            var code = raw.Span.Slice((int)s.FileOffset!.Value, (int)s.Size);
+            if (code.IndexOf(paddedCall) < 0) continue;
+            calls.AddRange(NativeDisassembler.Disassemble(code, s.VirtualAddress, NativeArchitecture.X64)
+                .Where(i => i.Bytes.Take(paddedCall.Length).SequenceEqual(paddedCall)));
+        }
+
+        Assert.IsNotEmpty(calls);
+        TestAssert.All(calls, i => Assert.AreEqual(8, i.Length));
+        Assert.HasCount(1, calls.Select(i => i.TargetAddress).Distinct().ToList());
+    }
+
     /// <summary>Verifies the intrinsic sample decodes cleanly and its vectorized code produces vector operands.</summary>
     [TestMethod]
     [Timeout(30_000, CooperativeCancellation = true)]
