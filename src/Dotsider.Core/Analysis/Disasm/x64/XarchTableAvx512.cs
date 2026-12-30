@@ -125,14 +125,14 @@ internal static partial class XarchTables
         8B vpcompressq W,V EVEX.66.W1{kz,n8}
         8D vpermb V,H,W EVEX.66.W0{kz}
         8D vpermw V,H,W EVEX.66.W1{kz}
-        90 vpgatherdd V,Xdx EVEX.66.W0{k!}
-        90 vpgatherdq V,Xqh EVEX.66.W1{k!}
-        91 vpgatherqd Vh,Xdx EVEX.66.W0{k!}
-        91 vpgatherqq V,Xqx EVEX.66.W1{k!}
-        92 vgatherdps V,Xdx EVEX.66.W0{k!}
-        92 vgatherdpd V,Xqh EVEX.66.W1{k!}
-        93 vgatherqps Vh,Xdx EVEX.66.W0{k!}
-        93 vgatherqpd V,Xqx EVEX.66.W1{k!}
+        90 vpgatherdd V,Xdx EVEX.66.W0{k!} diff
+        90 vpgatherdq V,Xqh EVEX.66.W1{k!} diff
+        91 vpgatherqd Vh,Xdx EVEX.66.W0{k!} diff
+        91 vpgatherqq V,Xqx EVEX.66.W1{k!} diff
+        92 vgatherdps V,Xdx EVEX.66.W0{k!} diff
+        92 vgatherdpd V,Xqh EVEX.66.W1{k!} diff
+        93 vgatherqps Vh,Xdx EVEX.66.W0{k!} diff
+        93 vgatherqpd V,Xqx EVEX.66.W1{k!} diff
         A0 vpscatterdd Xdx,V EVEX.66.W0{k!}
         A0 vpscatterdq Xqh,V EVEX.66.W1{k!}
         A1 vpscatterqd Xdx,Vh EVEX.66.W0{k!}

@@ -20,8 +20,22 @@ internal static class XarchDecoder
     /// <param name="code">The code window.</param>
     /// <param name="start">The byte offset of the instruction within <paramref name="code"/>.</param>
     /// <param name="address">The virtual address of the instruction's first byte.</param>
-    public static NativeInstruction Decode(ReadOnlySpan<byte> code, int start, ulong address)
+    public static NativeInstruction Decode(ReadOnlySpan<byte> code, int start, ulong address) =>
+        Decode(code, start, address, null, out _);
+
+    /// <summary>
+    /// Decodes one instruction as if the tables did not have <paramref name="excluded"/>. The tests use
+    /// this to prove that no row can go missing unnoticed.
+    /// </summary>
+    /// <param name="code">The code window.</param>
+    /// <param name="start">The byte offset of the instruction within <paramref name="code"/>.</param>
+    /// <param name="address">The virtual address of the instruction's first byte.</param>
+    /// <param name="excluded">The row to skip, or null to use every row.</param>
+    /// <param name="row">The row that matched, or null when none did.</param>
+    internal static NativeInstruction Decode(
+        ReadOnlySpan<byte> code, int start, ulong address, XarchRow? excluded, out XarchRow? row)
     {
+        row = null;
         var r = new NativeCodeReader(code) { Position = start };
         var p = new XarchPrefixes { VectorLength = 16 };
         if (!TryReadPrefixes(ref r, ref p)) return ByteFallback(code, start, address);
@@ -29,7 +43,6 @@ internal static class XarchDecoder
         var opcode = ReadOpcode(ref r, ref p);
         if (p.HasRex2 && !IsReachableWithRex2(p.Map, opcode)) return ByteFallback(code, start, address);
 
-        XarchRow? row;
         int modRm;
         XarchMemoryReference memory = default;
         if (p.Map == XarchTables.Map3DNow)
@@ -38,17 +51,16 @@ internal static class XarchDecoder
             modRm = r.ReadU8();
             if (modRm >> 6 != 3) memory = ReadMemory(ref r, modRm, p);
             opcode = r.ReadU8();
-            row = FindRow(p, opcode, modRm);
+            row = FindRow(p, opcode, modRm, -1, excluded);
         }
         else
         {
             modRm = r.HasMore ? r.Peek() : -1;
-            row = FindRow(p, opcode, modRm);
+            row = FindRow(p, opcode, modRm, r.Remaining > 1 ? r.PeekAt(1) : -1, excluded);
             if (row is { HasModRm: true })
             {
                 r.ReadU8();
                 if (modRm >> 6 != 3 && !row.Has(XarchRowFlags.IgnoresMod)) memory = ReadMemory(ref r, modRm, p);
-                if (row.Has(XarchRowFlags.SibOnly) && !memory.HasSib) row = null;
             }
         }
 
@@ -233,18 +245,18 @@ internal static class XarchDecoder
 
     // ---- Row selection ----
 
-    private static XarchRow? FindRow(in XarchPrefixes p, int opcode, int modRm)
+    private static XarchRow? FindRow(in XarchPrefixes p, int opcode, int modRm, int sib, XarchRow? excluded)
     {
         foreach (var row in XarchTables.Lookup(p.Encoding, p.Map, opcode))
         {
             if (row.HasModRm && modRm < 0) throw new ArgumentOutOfRangeException(nameof(modRm));
-            if (Matches(row, p, modRm)) return row;
+            if (!ReferenceEquals(row, excluded) && Matches(row, p, modRm, sib)) return row;
         }
 
         return null;
     }
 
-    private static bool Matches(XarchRow row, in XarchPrefixes p, int modRm)
+    private static bool Matches(XarchRow row, in XarchPrefixes p, int modRm, int sib)
     {
         var prefixMatches = row.Prefix switch
         {
@@ -265,12 +277,14 @@ internal static class XarchDecoder
             if (row.RegisterForm is { } registerForm && registerForm != isRegister) return false;
             var isRipRelative = (modRm & 0xC7) == 5;
             if (row.Has(isRipRelative ? XarchRowFlags.NoRipRelative : XarchRowFlags.RipRelativeOnly)) return false;
-            if (!RegistersExist(row, p, modRm, isRegister)) return false;
+            if (row.Has(XarchRowFlags.SibOnly) && (isRegister || (modRm & 7) != 4)) return false;
+            if (!RegistersExist(row, p, modRm, isRegister) || RegistersConflict(row, p, modRm, sib, isRegister)) return false;
         }
 
         if (row.Has(XarchRowFlags.OperandSize16) && OperandSizeOf(row, p) != 2) return false;
         if (row.Has(XarchRowFlags.OperandSize64) && OperandSizeOf(row, p) != 8) return false;
         if (row.Has(XarchRowFlags.AddressSize32) && !p.AddressSize) return false;
+        if (row.Has(XarchRowFlags.NoSizePrefix) && (p.OperandSize || p.AddressSize)) return false;
         if (row.Has(p.HasRex2 ? XarchRowFlags.NoRex2 : XarchRowFlags.Rex2Only)) return false;
         if (row.Has(XarchRowFlags.NoExtendedRegister) && p.BaseHigh != 0) return false;
 
@@ -303,6 +317,39 @@ internal static class XarchDecoder
         }
 
         return true;
+    }
+
+    /// <summary>Whether the instruction is undefined because of which registers it names, or names twice.</summary>
+    private static bool RegistersConflict(XarchRow row, in XarchPrefixes p, int modRm, int sib, bool isRegister)
+    {
+        const XarchRowFlags Restrictions =
+            XarchRowFlags.DistinctDestination | XarchRowFlags.DistinctRegisters | XarchRowFlags.NoStackPointer;
+        if (!row.Has(Restrictions)) return false;
+
+        Span<int> numbers = stackalloc int[row.Operands.Length];
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            numbers[i] = row.Operands[i].Addressing switch
+            {
+                XarchAddressing.VectorReg or XarchAddressing.TileReg => ((modRm >> 3) & 7) + p.RegHigh,
+                XarchAddressing.VectorVvvv or XarchAddressing.TileVvvv or XarchAddressing.GprVvvv => p.Vvvv,
+                XarchAddressing.VectorOrMemory when isRegister => (modRm & 7) + p.VectorRmHigh,
+                XarchAddressing.VectorIndexedMemory => ((((sib >> 3) & 7) + p.IndexHigh) & 15) + p.VvvvHigh,
+                XarchAddressing.TileRm => modRm & 7,
+                XarchAddressing.GprRm => (modRm & 7) + p.BaseHigh,
+                _ => -1,
+            };
+        }
+
+        if (row.Has(XarchRowFlags.NoStackPointer) && numbers.Contains(4)) return true;
+        if (row.Has(XarchRowFlags.DistinctDestination)) return numbers[1..].Contains(numbers[0]);
+        if (!row.Has(XarchRowFlags.DistinctRegisters)) return false;
+        for (var i = 1; i < numbers.Length; i++)
+        {
+            if (numbers[..i].Contains(numbers[i])) return true;
+        }
+
+        return false;
     }
 
     private static bool MatchesEvex(XarchRow row, in XarchPrefixes p, bool isRegister)
@@ -541,6 +588,10 @@ internal static class XarchDecoder
         var displacement = memory.Displacement;
         if (memory.IsDisp8 && p.Encoding == XarchEncoding.Evex && !row.Has(XarchRowFlags.Promoted))
             displacement *= row.DisplacementScale != 0 && broadcastCount == 0 ? row.DisplacementScale : Math.Max(size, 1);
+
+        // An address without registers is not relative to anything, so 67 cuts it to 32 bits.
+        if (p.AddressSize && memory.Base < 0 && !memory.IsRipRelative && (!memory.HasSib || memory.Index == 4))
+            displacement &= uint.MaxValue;
 
         var addressSize = p.AddressSize ? 4 : 8;
         var baseName = memory.IsRipRelative ? p.AddressSize ? "eip" : "rip"

@@ -76,14 +76,14 @@ internal static partial class XarchTables
             4D vrcpsh Vo,Ho,Ww EVEX.66.W0{kz}
             4E vrsqrtph V,W EVEX.66.W0{kz,b16}
             4F vrsqrtsh Vo,Ho,Ww EVEX.66.W0{kz}
-            56 vfmaddcph V,H,W EVEX.F3.W0{kz,b32,er}
-            56 vfcmaddcph V,H,W EVEX.F2.W0{kz,b32,er}
-            57 vfmaddcsh Vo,Ho,Wd EVEX.F3.W0{kz,er}
-            57 vfcmaddcsh Vo,Ho,Wd EVEX.F2.W0{kz,er}
-            D6 vfmulcph V,H,W EVEX.F3.W0{kz,b32,er}
-            D6 vfcmulcph V,H,W EVEX.F2.W0{kz,b32,er}
-            D7 vfmulcsh Vo,Ho,Wd EVEX.F3.W0{kz,er}
-            D7 vfcmulcsh Vo,Ho,Wd EVEX.F2.W0{kz,er}
+            56 vfmaddcph V,H,W EVEX.F3.W0{kz,b32,er} diff
+            56 vfcmaddcph V,H,W EVEX.F2.W0{kz,b32,er} diff
+            57 vfmaddcsh Vo,Ho,Wd EVEX.F3.W0{kz,er} diff
+            57 vfcmaddcsh Vo,Ho,Wd EVEX.F2.W0{kz,er} diff
+            D6 vfmulcph V,H,W EVEX.F3.W0{kz,b32,er} diff
+            D6 vfcmulcph V,H,W EVEX.F2.W0{kz,b32,er} diff
+            D7 vfmulcsh Vo,Ho,Wd EVEX.F3.W0{kz,er} diff
+            D7 vfcmulcsh Vo,Ho,Wd EVEX.F2.W0{kz,er} diff
             """);
 
         Add(Map0F3A, NativeInstructionCategory.Vector, """

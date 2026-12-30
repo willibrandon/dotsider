@@ -73,6 +73,8 @@ public class XarchSystemTests
     [DataRow("0F0D07", "prefetch", "byte ptr [rdi]")]
     [DataRow("0F0D0F", "prefetchw", "byte ptr [rdi]")]
     [DataRow("0F0D17", "prefetchwt1", "byte ptr [rdi]")]
+    [DataRow("0F0D1F", "prefetchw", "byte ptr [rdi]")]
+    [DataRow("0F0D27", "prefetch", "byte ptr [rdi]")]
     public void Decode_Prefetch(string code, string mnemonic, string operands) =>
         XarchAssert.DecodesTo(code, mnemonic, operands);
 
@@ -146,6 +148,12 @@ public class XarchSystemTests
     [TestMethod]
     [Timeout(30_000, CooperativeCancellation = true)]
     [DataRow("0F01C1", "vmcall", "")]
+    [DataRow("F20F01C1", "vmcall", "")]
+    [DataRow("660F01C2", "vmlaunch", "")]
+    [DataRow("F30F01C3", "vmresume", "")]
+    [DataRow("F20F01C4", "vmxoff", "")]
+    [DataRow("F20F01C8", "monitor", "")]
+    [DataRow("F20F01C9", "mwait", "")]
     [DataRow("0F01C2", "vmlaunch", "")]
     [DataRow("0F01C3", "vmresume", "")]
     [DataRow("0F01C4", "vmxoff", "")]
@@ -239,8 +247,20 @@ public class XarchSystemTests
     /// <summary>Decodes the memory-tagging and data-independent-timing instructions, whose opcodes were once all NOPs.</summary>
     [TestMethod]
     [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow("0F1C0F", "chkldtag", "byte ptr [rdi]")]
     [DataRow("0F1C17", "chkldtag", "word ptr [rdi]")]
+    [DataRow("0F1C1F", "chkldtag", "dword ptr [rdi]")]
+    [DataRow("0F1C27", "chkldtag", "qword ptr [rdi]")]
+    [DataRow("0F1C2F", "chkldtag", "xmmword ptr [rdi]")]
+    [DataRow("0F1C37", "chkldtag", "ymmword ptr [rdi]")]
+    [DataRow("0F1C3F", "chkldtag", "zmmword ptr [rdi]")]
+    [DataRow("480F1C0F", "chksttag", "byte ptr [rdi]")]
     [DataRow("480F1C17", "chksttag", "word ptr [rdi]")]
+    [DataRow("480F1C1F", "chksttag", "dword ptr [rdi]")]
+    [DataRow("480F1C27", "chksttag", "qword ptr [rdi]")]
+    [DataRow("480F1C2F", "chksttag", "xmmword ptr [rdi]")]
+    [DataRow("480F1C37", "chksttag", "ymmword ptr [rdi]")]
+    [DataRow("480F1C3F", "chksttag", "zmmword ptr [rdi]")]
     [DataRow("F30F1C0C18", "chkldtagr", "rcx, qword ptr [rax+rbx*1]")]
     [DataRow("F3480F1C0C18", "chksttagr", "rcx, qword ptr [rax+rbx*1]")]
     [DataRow("F20F388007", "invtag", "byte ptr [rdi]")]
@@ -248,9 +268,35 @@ public class XarchSystemTests
     [DataRow("F30F1EF1", "rddoitm", "ecx")]
     [DataRow("F20F1EF1", "wrdoitm", "ecx")]
     [DataRow("F30F1EFC", "setdoitm", "")]
-    [DataRow("0F1F4000", "nop", "dword ptr [rax]")]
-    [DataRow("0F1EC1", "nop", "ecx")]
     public void Decode_MemoryTagging(string code, string mnemonic, string operands) =>
+        XarchAssert.DecodesTo(code, mnemonic, operands);
+
+    /// <summary>Decodes the NOP opcodes, including the forms that share an opcode with a newer instruction.</summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow("0F0DC1", "nop", "ecx, eax")]
+    [DataRow("0F1801", "prefetchnta", "byte ptr [rcx]")]
+    [DataRow("0F18C1", "nop", "ecx")]
+    [DataRow("0F1901", "nop", "dword ptr [rcx]")]
+    [DataRow("0F1AC1", "nop", "ecx")]
+    [DataRow("0F1BC1", "nop", "ecx")]
+    [DataRow("0F1CC1", "nop", "ecx")]
+    [DataRow("F30F1C01", "nop", "dword ptr [rcx]")]
+    [DataRow("F3480F1C01", "nop", "qword ptr [rcx]")]
+    [DataRow("F30F1C4110", "nop", "dword ptr [rcx+0x10]")]
+    [DataRow("F30F1C8110000000", "nop", "dword ptr [rcx+0x10]")]
+    [DataRow("F30F1C0510000000", "nop", "dword ptr [rip+0x10]")]
+    [DataRow("F30F1CC1", "nop", "ecx")]
+    [DataRow("F3480F1CC1", "nop", "rcx")]
+    [DataRow("66F30F1C0C18", "nop", "word ptr [rax+rbx*1]")]
+    [DataRow("67F30F1C0C18", "nop", "dword ptr [eax+ebx*1]")]
+    [DataRow("F20F1C01", "nop", "dword ptr [rcx]")]
+    [DataRow("F20F1C0C18", "nop", "dword ptr [rax+rbx*1]")]
+    [DataRow("0F1D01", "nop", "dword ptr [rcx]")]
+    [DataRow("0F1EC1", "nop", "ecx")]
+    [DataRow("0F1F4000", "nop", "dword ptr [rax]")]
+    [DataRow("660F1F440000", "nop", "word ptr [rax+rax*1]")]
+    public void Decode_Nop(string code, string mnemonic, string operands) =>
         XarchAssert.DecodesTo(code, mnemonic, operands);
 
     /// <summary>Decodes the VIA and Zhaoxin instructions.</summary>

@@ -72,6 +72,7 @@ public class XarchHalfPrecisionTests
     [DataRow("62F26C4852CB", "vdpphps", "zmm1, zmm2, zmm3")]
     [DataRow("62F57C486DCA", "vcvttps2dqs", "zmm1, zmm2")]
     [DataRow("62F57F486F08", "vmovrsb", "zmm1, zmmword ptr [rax]")]
+    [DataRow("62F3ED48DCCB05", "vpmldsabflydq", "zmm1, zmm2, zmm3, 0x5")]
     public void Decode_Avx10(string code, string mnemonic, string operands) =>
         XarchAssert.DecodesTo(code, mnemonic, operands);
 }

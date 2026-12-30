@@ -51,14 +51,14 @@ internal static partial class XarchTables
             8C vpmaskmovq V,H,Mx VEX.66.W1
             8E vpmaskmovd Mx,H,V VEX.66.W0
             8E vpmaskmovq Mx,H,V VEX.66.W1
-            90 vpgatherdd V,Xdx,H VEX.66.W0
-            90 vpgatherdq V,Xqh,H VEX.66.W1
-            91 vpgatherqd Vh,Xdx,Hh VEX.66.W0
-            91 vpgatherqq V,Xqx,H VEX.66.W1
-            92 vgatherdps V,Xdx,H VEX.66.W0
-            92 vgatherdpd V,Xqh,H VEX.66.W1
-            93 vgatherqps Vh,Xdx,Hh VEX.66.W0
-            93 vgatherqpd V,Xqx,H VEX.66.W1
+            90 vpgatherdd V,Xdx,H VEX.66.W0 diff!
+            90 vpgatherdq V,Xqh,H VEX.66.W1 diff!
+            91 vpgatherqd Vh,Xdx,Hh VEX.66.W0 diff!
+            91 vpgatherqq V,Xqx,H VEX.66.W1 diff!
+            92 vgatherdps V,Xdx,H VEX.66.W0 diff!
+            92 vgatherdpd V,Xqh,H VEX.66.W1 diff!
+            93 vgatherqps Vh,Xdx,Hh VEX.66.W0 diff!
+            93 vgatherqpd V,Xqx,H VEX.66.W1 diff!
             B0 vcvtneoph2ps V,Mx VEX.NP.W0
             B0 vcvtneeph2ps V,Mx VEX.66.W0
             B0 vcvtneebf162ps V,Mx VEX.F3.W0

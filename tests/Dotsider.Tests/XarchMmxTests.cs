@@ -64,6 +64,8 @@ public class XarchMmxTests
     [DataRow("0F0F07B4", "pfmul", "mm0, qword ptr [rdi]")]
     [DataRow("0F0FC1BF", "pavgusb", "mm0, mm1")]
     [DataRow("0F0FC10D", "pi2fd", "mm0, mm1")]
+    [DataRow("0F0FC186", "pfrcpv", "mm0, mm1")]
+    [DataRow("0F0FC187", "pfrsqrtv", "mm0, mm1")]
     [DataRow("0F0FC1BB", "pswapd", "mm0, mm1")]
     [DataRow("0F0E", "femms", "")]
     public void Decode_ThreeDNow(string code, string mnemonic, string operands) =>

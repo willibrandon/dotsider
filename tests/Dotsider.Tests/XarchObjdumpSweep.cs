@@ -33,6 +33,15 @@ internal sealed class XarchObjdumpSweep
             }
         }
 
+        // 67 selects the instruction at E3, and changes only addresses elsewhere.
+        for (var opcode = 0; opcode < 256; opcode++)
+        {
+            if (IsPrefixOrEscape(opcode)) continue;
+            foreach (var modRm in ModRms(0, opcode)) sweep.Add([0x67, (byte)opcode], modRm);
+        }
+
+        // FWAIT joins an x87 instruction that follows it, so it gets a slot of its own.
+        sweep.AddRaw([0x9B]);
         for (var suffix = 0; suffix < 256; suffix++)
         {
             sweep.AddRaw([0x0F, 0x0F, 0x40, 0x10, (byte)suffix]);
@@ -99,7 +108,7 @@ internal sealed class XarchObjdumpSweep
         [
             (0, 0, 0, 0, 0x42), (5, 0, 0, 0, 0x42), (0, 0, 0, 1, 0x44), (5, 0, 0, 1, 0x42), (0, 0, 1, 0, 0x42),
             (5, 0, 1, 1, 0x42), (0, 0, 0, 0, 0xC2), (5, 0, 0, 0, 0xC2), (5, 1, 0, 1, 0xC2), (0, 1, 0, 1, 0xC2),
-            (5, 0, 1, 0, 0xC2), (0, 0, 1, 0, 0xC2), (0, 0, 0, 4, 0xC2), (5, 0, 1, 4, 0xC2)
+            (5, 0, 1, 0, 0xC2), (0, 0, 1, 0, 0xC2), (0, 0, 0, 4, 0xC2), (5, 0, 1, 4, 0xC2), (0, 0, 0, 0, 0x44)
         ];
         var sweep = new XarchObjdumpSweep();
         foreach (var map in maps)
@@ -144,7 +153,7 @@ internal sealed class XarchObjdumpSweep
         {
             var slot = source.AsSpan(random.Next(source.Length / XarchObjdumpComparison.SlotSize) * XarchObjdumpComparison.SlotSize, 8).ToArray();
             var at = 0;
-            while (slot[at] is 0x66 or 0xF2 or 0xF3) at++;
+            while (slot[at] is 0x66 or 0x67 or 0xF2 or 0xF3) at++;
             List<byte> code = [.. slot[..at]];
             if (random.Next(8) == 0) code.Insert(0, 0x67);
             if (random.Next(8) == 0) code.Insert(0, random.Next(2) == 0 ? (byte)0x64 : (byte)0x65);
@@ -162,7 +171,8 @@ internal sealed class XarchObjdumpSweep
                 default:
                     var rex = random.Next(16);
                     if (slot[at] is 0x48) at++;
-                    if (slot[at] is 0xD5) continue;
+                    // objdump sets a REX prefix before FWAIT apart, as an instruction of its own.
+                    if (slot[at] is 0xD5 or 0x9B) continue;
                     code.Add((byte)(0x40 | rex));
                     if (slot[at] == 0x0F)
                     {
@@ -201,7 +211,8 @@ internal sealed class XarchObjdumpSweep
     private static IEnumerable<byte> ModRms(int map, int opcode)
     {
         var all = map == 0 ? opcode is >= 0xD8 and <= 0xDF or 0xC6 or 0xC7 or 0x90
-            : map == 1 && opcode is 0x01 or 0x18 or 0x1A or 0x1B or 0x1C or 0x1E or 0xA6 or 0xA7 or 0xAE or 0xC7;
+            : map == 1 && opcode is 0x01 or 0x18 or 0x1A or 0x1B or 0x1C or 0x1E or 0xA6 or 0xA7 or 0xAE or 0xC7
+            || map == 3 && opcode == 0xF0;
         for (var reg = 0; reg < 8; reg++)
         {
             if (map == 0 && opcode == 0x8F && reg != 0) yield break;
@@ -214,7 +225,7 @@ internal sealed class XarchObjdumpSweep
 
     // Opcodes that use ModRM.reg to select the instruction.
     private static bool IsVectorGroup(int map, int opcode) => (map, opcode) is
-        (1, 0x71 or 0x72 or 0x73 or 0xAE) or (2, 0xC6 or 0xC7 or 0xF3 or 0x49) or (7, 0xF6)
+        (1, 0x71 or 0x72 or 0x73 or 0xAE) or (2, 0xC6 or 0xC7 or 0xF3 or 0x49) or (7, 0xF6 or 0xF8)
         or (4, 0x80 or 0x81 or 0x83 or 0x8F or 0xC0 or 0xC1 or >= 0xD0 and <= 0xD3 or 0xF6 or 0xF7 or 0xFE or 0xFF)
         or (9, 1 or 2 or 0x12) or (10, 0x12);
 

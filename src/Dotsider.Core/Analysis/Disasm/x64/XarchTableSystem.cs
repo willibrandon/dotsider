@@ -66,7 +66,7 @@ internal static partial class XarchTables
             1C/5 chkldtag Mo NP.W0
             1C/6 chkldtag Mu NP.W0
             1C/7 chkldtag Mg NP.W0
-            1C chkldtagr Gq,Mq F3.W0 sib
+            1C chkldtagr Gq,Mq F3.W0 sib nosize
             1C/1 chksttag Mb NP.W1
             1C/2 chksttag Mw NP.W1
             1C/3 chksttag Md NP.W1
@@ -74,7 +74,7 @@ internal static partial class XarchTables
             1C/5 chksttag Mo NP.W1
             1C/6 chksttag Mu NP.W1
             1C/7 chksttag Mg NP.W1
-            1C chksttagr Gq,Mq F3.W1 sib
+            1C chksttagr Gq,Mq F3.W1 sib nosize
             1E/1 rdsspq Rq F3.W1
             1E/1 rdsspd Rd F3
             1E/6 rddoitm Ry F3
@@ -203,17 +203,17 @@ internal static partial class XarchTables
         00/5 verw Ew
         00/6 lkgs Ew F2
         01=C0 enclv - NP
-        01=C1 vmcall - NP
-        01=C2 vmlaunch - NP
-        01=C3 vmresume - NP
-        01=C4 vmxoff - NP
+        01=C1 vmcall -
+        01=C2 vmlaunch -
+        01=C3 vmresume -
+        01=C4 vmxoff -
         01=C5 pconfig - NP
         01=C6 wrmsrns - NP
         01=C6 rdmsrlist - F2
         01=C6 wrmsrlist - F3
         01=C7 pbndkb - NP
-        01=C8 monitor - NP
-        01=C9 mwait - NP
+        01=C8 monitor -
+        01=C9 mwait -
         01=CA clac - NP
         01=CA erets - F2
         01=CA eretu - F3

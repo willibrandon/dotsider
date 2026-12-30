@@ -67,6 +67,8 @@ public class XarchPrefixTests
     [DataRow("6666662E0F1F840000000000", "nop", "word ptr [rax+rax*1]")]
     [DataRow("486601C8", "add", "ax, cx")]
     [DataRow("6690", "nop", "")]
+    [DataRow("678B0425F0FFFFFF", "mov", "eax, dword ptr [0xfffffff0]")]
+    [DataRow("8B0425F0FFFFFF", "mov", "eax, dword ptr [0xfffffffffffffff0]")]
     [DataRow("4190", "xchg", "r8d, eax")]
     [DataRow("F390", "pause", "")]
     [DataRow("F34190", "pause", "")]

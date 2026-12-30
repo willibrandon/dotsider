@@ -1,5 +1,7 @@
+using Dotsider.Core.Analysis.Disasm.x64;
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
@@ -8,7 +10,7 @@ namespace Dotsider.Tests;
 /// <summary>
 /// Compares dotsider's x86-64 disassembler with GNU objdump over the whole opcode space. An
 /// instruction that objdump decodes and dotsider does not, or that the two name or measure
-/// differently, fails the test unless <see cref="XarchObjdumpComparison"/> lists the reason.
+/// differently, fails the test unless <c>XarchObjdumpDifferences.cs</c> lists the reason.
 /// <para>
 /// CI runs this on Linux with a fixed objdump, named by <c>DOTSIDER_OBJDUMP</c>. Elsewhere the tests
 /// use the installed objdump, and are inconclusive when there is none that is new enough.
@@ -52,10 +54,37 @@ public partial class XarchObjdumpTests
         () => XarchObjdumpSweep.Randomized(
             [
                 .. XarchObjdumpSweep.Legacy(), .. XarchObjdumpSweep.VexAndXop(),
-                .. XarchObjdumpSweep.Evex(1, 2, 3, 4, 5, 6)
+                .. XarchObjdumpSweep.Evex(1, 2, 3, 4, 5, 6, 7)
             ],
-            60_000),
-        requireAllForms: false);
+            60_000));
+
+    /// <summary>
+    /// Takes every table row away in turn and checks that a test notices. The comparison with objdump
+    /// must notice every row for an instruction that objdump knows. For the others, a case taken from
+    /// the manuals must.
+    /// </summary>
+    [TestMethod]
+    [Timeout(180_000, CooperativeCancellation = true)]
+    public async Task Decode_WithoutAnyOneTableRow_IsNoticed()
+    {
+        RequireObjdump();
+        Func<byte[]>[] sweeps =
+        [
+            XarchObjdumpSweep.Legacy, XarchObjdumpSweep.VexAndXop,
+            () => XarchObjdumpSweep.Evex(1, 2, 3), () => XarchObjdumpSweep.Evex(4, 5, 6, 7)
+        ];
+        var compared = await Task.WhenAll(sweeps.Select(sweep => Task.Run(
+            () => XarchObjdumpComparison.FindRequiredRowsAsync(sweep(), TestContext.CancellationToken))));
+        var documented = FindRowsRequiredByManualCases();
+
+        var missed = XarchTables.Rows
+            .Where(row => !compared.Any(rows => rows.Contains(row)))
+            .Where(row => !documented.Contains(row) || !XarchObjdumpComparison.IsUnknownToObjdump(row.Mnemonic))
+            .Select(row => $"{row.Encoding} map {row.Map} {row.Opcode:X2} {row.Mnemonic} prefix {row.Prefix} W {row.W} reg {row.Reg}")
+            .ToList();
+        if (missed.Count > 0)
+            Assert.Fail($"No test notices when one of these {missed.Count} rows is missing:\n{string.Join('\n', missed)}");
+    }
 
     /// <summary>Checks that CI gives these tests an objdump, so that they cannot be skipped there.</summary>
     [TestMethod]
@@ -67,12 +96,33 @@ public partial class XarchObjdumpTests
         Assert.Contains("DOTSIDER_OBJDUMP=", workflow);
     }
 
-    private async Task CompareAsync(Func<byte[]> sweep, bool requireAllForms = true)
+    private async Task CompareAsync(Func<byte[]> sweep)
     {
         RequireObjdump();
-        var differences = await XarchObjdumpComparison.CompareAsync(sweep(), requireAllForms, TestContext.CancellationToken);
+        var differences = await XarchObjdumpComparison.CompareAsync(sweep(), TestContext.CancellationToken);
         if (differences.Count > 0)
             Assert.Fail($"{differences.Count} differences from objdump:\n{string.Join('\n', differences.Take(50))}");
+    }
+
+    // The cases in the other test classes give the bytes, the mnemonic and the operands.
+    private static HashSet<XarchRow> FindRowsRequiredByManualCases()
+    {
+        var required = new HashSet<XarchRow>(ReferenceEqualityComparer.Instance);
+        var cases = typeof(XarchObjdumpTests).Assembly.GetTypes()
+            .Where(type => type.Name.StartsWith("Xarch", StringComparison.Ordinal))
+            .SelectMany(type => type.GetMethods())
+            .Where(method => method.GetParameters().Select(p => p.Name).SequenceEqual(["code", "mnemonic", "operands"]))
+            .SelectMany(method => method.GetCustomAttributes<DataRowAttribute>());
+        foreach (var data in cases.Select(attribute => attribute.Data))
+        {
+            byte[] code = [.. Convert.FromHexString((string)data[0]!), .. Enumerable.Repeat((byte)0x90, 16)];
+            XarchDecoder.Decode(code, 0, XarchAssert.Address, null, out var row);
+            Assert.IsNotNull(row, $"{data[0]} is not decoded.");
+            var without = XarchDecoder.Decode(code, 0, XarchAssert.Address, row, out _);
+            if (without.Mnemonic != (string)data[1]! || without.OperandText != (string)data[2]!) required.Add(row);
+        }
+
+        return required;
     }
 
     private static void RequireObjdump()

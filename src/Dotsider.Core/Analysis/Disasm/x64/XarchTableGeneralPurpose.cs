@@ -167,7 +167,7 @@ internal static partial class XarchTables
 
         // Intel ignores 66 on near branches, AMD honors it. The listing follows AMD, as objdump does.
         Add(MapOneByte, NativeInstructionCategory.Control, """
-            A1 jmpabs JAq NP.W0 rex2
+            A1 jmpabs JAq NP.W0 rex2 nosize
             70+cc j{cc} Jb
             C2 retw Iw d64 o16
             C2 ret Iw d64

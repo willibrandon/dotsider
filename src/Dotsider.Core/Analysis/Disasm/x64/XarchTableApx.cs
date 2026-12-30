@@ -77,10 +77,10 @@ internal static partial class XarchTables
             F5 lzcnt Gv,Ev EVEX nf
             8A movrs Gb,Mb EVEX.NP.W0
             8B movrs Gv,Mv EVEX
-            8F/0 pop2 Bq,Rq EVEX.NP.W0 nd!
-            8F/0 pop2p Bq,Rq EVEX.NP.W1 nd!
-            FF/6 push2 Bq,Rq EVEX.NP.W0 nd!
-            FF/6 push2p Bq,Rq EVEX.NP.W1 nd!
+            8F/0 pop2 Bq,Rq EVEX.NP.W0 nd! diff! norsp
+            8F/0 pop2p Bq,Rq EVEX.NP.W1 nd! diff! norsp
+            FF/6 push2 Bq,Rq EVEX.NP.W0 nd! norsp
+            FF/6 push2p Bq,Rq EVEX.NP.W1 nd! norsp
             F0/0 invtag Mb EVEX.F2.W1
             F1 lodtagins Gq,Rq EVEX.F2.W1
             F0 crc32 Gy,Eb EVEX.NP

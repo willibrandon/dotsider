@@ -4,7 +4,7 @@ namespace Dotsider.Core.Analysis.Disasm.x64;
 /// Properties of an x86-64 table row beyond its opcode and operands.
 /// </summary>
 [Flags]
-internal enum XarchRowFlags
+internal enum XarchRowFlags : uint
 {
     /// <summary>No special properties.</summary>
     None = 0,
@@ -48,6 +48,14 @@ internal enum XarchRowFlags
     NoRex2 = 1 << 25,
     /// <summary><c>rex2</c>: exists only with a REX2 prefix.</summary>
     Rex2Only = 1 << 26,
+    /// <summary><c>diff</c>: undefined when the destination register is also a source.</summary>
+    DistinctDestination = 1 << 28,
+    /// <summary><c>diff!</c>: undefined when any two registers are the same.</summary>
+    DistinctRegisters = 1 << 29,
+    /// <summary><c>norsp</c>: undefined when a register is the stack pointer.</summary>
+    NoStackPointer = 1 << 30,
+    /// <summary><c>nosize</c>: does not match with a 66 or 67 prefix, which the manuals write as NO66 and NO67.</summary>
+    NoSizePrefix = 1u << 31,
     /// <summary><c>ds</c>: reads or writes memory that is not an operand, so a segment override goes on the mnemonic.</summary>
     ImplicitMemory = 1 << 27,
     /// <summary><c>gpr</c>: a general-purpose instruction promoted to EVEX, whose displacement is not scaled.</summary>
