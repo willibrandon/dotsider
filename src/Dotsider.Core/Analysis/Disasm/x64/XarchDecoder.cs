@@ -26,9 +26,8 @@ internal static class XarchDecoder
         var p = new XarchPrefixes { VectorLength = 16 };
         if (!TryReadPrefixes(ref r, ref p)) return ByteFallback(code, start, address);
 
-        var opcode = (int)r.ReadU8();
-        if (p.Encoding == XarchEncoding.Legacy && !TryReadEscape(ref r, ref p, ref opcode))
-            return ByteFallback(code, start, address);
+        var opcode = ReadOpcode(ref r, ref p);
+        if (p.HasRex2 && !IsReachableWithRex2(p.Map, opcode)) return ByteFallback(code, start, address);
 
         XarchRow? row;
         int modRm;
@@ -210,17 +209,12 @@ internal static class XarchDecoder
         p.Repeat = pp switch { 2 => 0xF3, 3 => 0xF2, _ => 0 };
     }
 
-    private static bool TryReadEscape(ref NativeCodeReader r, ref XarchPrefixes p, ref int opcode)
+    // Reads the opcode and, for the legacy encoding, the escape bytes that choose its map.
+    private static int ReadOpcode(ref NativeCodeReader r, ref XarchPrefixes p)
     {
-        if (p.HasRex2)
-        {
-            // REX2 selects the map itself and cannot reach these opcodes. JMPABS reuses A1.
-            return p.Map == XarchTables.MapOneByte
-                ? opcode >> 4 is not (0x4 or 0x7 or 0xE) && (opcode >> 4 != 0xA || opcode == 0xA1) && opcode != 0x0F
-                : opcode >> 4 is not (0x3 or 0x8) && opcode is not (0x38 or 0x3A);
-        }
+        var opcode = r.ReadU8();
+        if (opcode != 0x0F || p.HasRex2 || p.Encoding != XarchEncoding.Legacy) return opcode;
 
-        if (opcode != 0x0F) return true;
         opcode = r.ReadU8();
         p.Map = opcode switch
         {
@@ -229,9 +223,13 @@ internal static class XarchDecoder
             0x0F => XarchTables.Map3DNow,
             _ => XarchTables.Map0F,
         };
-        if (p.Map is XarchTables.Map0F38 or XarchTables.Map0F3A) opcode = r.ReadU8();
-        return true;
+        return p.Map is XarchTables.Map0F38 or XarchTables.Map0F3A ? r.ReadU8() : opcode;
     }
+
+    // REX2 selects the map itself and cannot reach these opcodes. JMPABS reuses A1.
+    private static bool IsReachableWithRex2(int map, int opcode) => map == XarchTables.MapOneByte
+        ? opcode >> 4 is not (0x4 or 0x7 or 0xE) && (opcode >> 4 != 0xA || opcode == 0xA1) && opcode != 0x0F
+        : opcode >> 4 is not (0x3 or 0x8) && opcode is not (0x38 or 0x3A);
 
     // ---- Row selection ----
 

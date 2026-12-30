@@ -32,7 +32,7 @@ internal static partial class XarchObjdumpComparison
         var differences = new SortedDictionary<string, (int Count, string Example)>(StringComparer.Ordinal);
         var decoded = new HashSet<string>(StringComparer.Ordinal);
         var expected = new Dictionary<string, string>(StringComparer.Ordinal);
-        var path = Path.Combine(Path.GetTempPath(), $"dotsider-objdump-{Guid.NewGuid():N}.bin");
+        var path = Path.Join(Path.GetTempPath(), $"dotsider-objdump-{Guid.NewGuid():N}.bin");
         await File.WriteAllBytesAsync(path, code, cancellationToken);
         try
         {
@@ -99,9 +99,8 @@ internal static partial class XarchObjdumpComparison
     private static async IAsyncEnumerable<(int Address, int Length, string Text)> RunObjdumpAsync(
         string path, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo(Executable) { RedirectStandardOutput = true, UseShellExecute = false };
-        foreach (var argument in (string[])["-D", "-z", "-b", "binary", "-m", "i386:x86-64", "-M", "intel", "--insn-width=16", path])
-            start.ArgumentList.Add(argument);
+        string[] arguments = ["-D", "-z", "-b", "binary", "-m", "i386:x86-64", "-M", "intel", "--insn-width=16", path];
+        var start = new ProcessStartInfo(Executable, arguments) { RedirectStandardOutput = true, UseShellExecute = false };
         using var process = Process.Start(start)!;
         try
         {

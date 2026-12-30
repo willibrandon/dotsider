@@ -40,7 +40,8 @@ internal sealed class XarchObjdumpSweep
         }
 
         // REX2 has a bit for the 0F map in place of the escape byte.
-        foreach (var payload in (byte[])[0x00, 0x08, 0x55, 0x80, 0x88, 0xD5])
+        byte[] payloads = [0x00, 0x08, 0x55, 0x80, 0x88, 0xD5];
+        foreach (var payload in payloads)
         {
             for (var opcode = 0; opcode < 256; opcode++)
             {
@@ -60,10 +61,14 @@ internal sealed class XarchObjdumpSweep
     public static byte[] VexAndXop()
     {
         var sweep = new XarchObjdumpSweep();
-        foreach (var (lead, map) in ((byte, int)[])[(0xC4, 1), (0xC4, 2), (0xC4, 3), (0xC4, 5), (0xC4, 7), (0x8F, 8), (0x8F, 9), (0x8F, 10)])
+        (byte Lead, int Map)[] maps =
+            [(0xC4, 1), (0xC4, 2), (0xC4, 3), (0xC4, 5), (0xC4, 7), (0x8F, 8), (0x8F, 9), (0x8F, 10)];
+        foreach (var (lead, map) in maps)
         {
             for (var opcode = 0; opcode < 256; opcode++)
             {
+                // ModRM C0 matters only to the tile instructions at 0F 38 49.
+                int[] rms = map == 2 && opcode == 0x49 ? [0x40, 0x44, 0xC2, 0xC0] : [0x40, 0x44, 0xC2];
                 for (var bits = 0; bits < 32; bits++)
                 {
                     // bits: W, two for the prefix, L, and whether vvvv names a register.
@@ -73,9 +78,8 @@ internal sealed class XarchObjdumpSweep
                     var payload = (bits & 1) << 7 | (~vvvv & 15) << 3 | (bits & 8) >> 1 | prefix;
                     foreach (var reg in IsVectorGroup(map, opcode) ? Enumerable.Range(0, 8) : [1])
                     {
-                        foreach (var rm in (int[])[0x40, 0x44, 0xC2, 0xC0])
+                        foreach (var rm in rms)
                         {
-                            if (rm == 0xC0 && !(map == 2 && opcode == 0x49)) continue;
                             sweep.Add([lead, (byte)(0xE0 | map), (byte)payload, (byte)opcode], (byte)(reg << 3 | rm));
                         }
                     }
