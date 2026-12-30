@@ -39,7 +39,7 @@ public class XarchDecoderTests
     [DataRow("test", "eax, 0x1", new byte[] { 0xF7, 0xC0, 0x01, 0x00, 0x00, 0x00 })]
     [DataRow("add", "rax, 0xffffffffffffffff", new byte[] { 0x48, 0x83, 0xC0, 0xFF })]
     [DataRow("fld", "dword ptr [rbp-0x8]", new byte[] { 0xD9, 0x45, 0xF8 })]
-    [DataRow("lea", "rax, qword ptr [rip+0x0]", new byte[] { 0x48, 0x8D, 0x05, 0x00, 0x00, 0x00, 0x00 })]
+    [DataRow("lea", "rax, [rip+0x0]", new byte[] { 0x48, 0x8D, 0x05, 0x00, 0x00, 0x00, 0x00 })]
     public void Decode_Legacy_MnemonicAndOperands(string mnemonic, string operands, byte[] code)
     {
         var insn = One(0x1000, code);
@@ -126,7 +126,7 @@ public class XarchDecoderTests
     [DataRow("pop", "rax", new byte[] { 0x66, 0x48, 0x58 })]
     [DataRow("push", "qword ptr [rax]", new byte[] { 0x66, 0x48, 0xFF, 0x30 })]
     [DataRow("push", "ax", new byte[] { 0x66, 0x50 })]
-    [DataRow("push", "0x2211", new byte[] { 0x66, 0x68, 0x11, 0x22 })]
+    [DataRow("pushw", "0x2211", new byte[] { 0x66, 0x68, 0x11, 0x22 })]
     public void Decode_Default64_RexWOverridesOperandSizePrefix(string mnemonic, string operands, byte[] code)
     {
         var insn = One(0x1000, code);
@@ -209,7 +209,7 @@ public class XarchDecoderTests
         Span<byte> buffer = stackalloc byte[16];
         for (var opcode = 0; opcode < 256; opcode++)
         {
-            if (!XarchTables.HasEntry(XarchTables.MapOneByte, XarchTables.PpNone, opcode)) continue;
+            if (XarchTables.Lookup(XarchEncoding.Legacy, XarchTables.MapOneByte, opcode).IsEmpty) continue;
 
             buffer.Clear();
             buffer[0] = (byte)opcode;

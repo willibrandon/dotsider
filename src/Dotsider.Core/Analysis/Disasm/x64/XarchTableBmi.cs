@@ -1,40 +1,36 @@
+using Dotsider.Core.Analysis.Models;
+
 namespace Dotsider.Core.Analysis.Disasm.x64;
 
-using F = OpFlags;
-using K = OperandKind;
-
 /// <summary>
-/// Registers BMI1, BMI2, and the ADX opcodes. The BMI ops are VEX-encoded but keep their plain
-/// mnemonics (no automatic <c>v</c> prefix), and take a general-purpose vvvv source (<c>By</c>);
-/// ADX (<c>adcx</c>/<c>adox</c>) is a legacy 66/F3 0F 38 encoding. <c>popcnt</c>/<c>lzcnt</c>/
-/// <c>tzcnt</c> are registered with the legacy 0F map.
+/// The general-purpose instructions that use a VEX prefix: BMI1, BMI2, BMI3 and CMPccXADD. APX promotes
+/// them to EVEX, which adds registers and, for those that set flags, a form that does not.
 /// </summary>
 internal static partial class XarchTables
 {
-    internal const byte GrpBls = 18; // VEX 0F38 F3: blsr/blsmsk/blsi by reg
-
-    private static void RegisterBmi()
+    private static void AddBmi()
     {
-        Row(Map0F, PpF3, 0xB8, "popcnt", K.Gv, K.Ev, flags: F.NoVexPrefix);
+        Add(Map0F38, NativeInstructionCategory.Integer, """
+            F2 andn Gy,By,Ey VEX.NP.128 EVEX.NP{gpr,nf}
+            F3/1 blsr By,Ey VEX.NP.128 EVEX.NP{gpr,nf}
+            F3/2 blsmsk By,Ey VEX.NP.128 EVEX.NP{gpr,nf}
+            F3/3 blsi By,Ey VEX.NP.128 EVEX.NP{gpr,nf}
+            F5 bzhi Gy,Ey,By VEX.NP.128 EVEX.NP{gpr,nf}
+            F5 pext Gy,By,Ey VEX.F3.128 EVEX.F3{gpr}
+            F5 pdep Gy,By,Ey VEX.F2.128 EVEX.F2{gpr}
+            F6 mulx Gy,By,Ey VEX.F2.128 EVEX.F2{gpr}
+            F7 bextr Gy,Ey,By VEX.NP.128 EVEX.NP{gpr,nf}
+            F7 shlx Gy,Ey,By VEX.66.128 EVEX.66{gpr}
+            F7 sarx Gy,Ey,By VEX.F3.128 EVEX.F3{gpr}
+            F7 shrx Gy,Ey,By VEX.F2.128 EVEX.F2{gpr}
+            E0+cc cmp{zc}xadd My,Gy,By VEX.66.128 EVEX.66{gpr}
+            """);
 
-        // BMI1.
-        Row(Map0F38, PpNone, 0xF2, "andn", K.Gy, K.By, K.Ey, flags: F.NoVexPrefix);
-        Row(Map0F38, PpNone, 0xF3, null, K.By, K.Ey, flags: F.Group | F.NoVexPrefix, groupOrTuple: GrpBls);
-        Group(GrpBls, 1, "blsr"); Group(GrpBls, 2, "blsmsk"); Group(GrpBls, 3, "blsi");
-        Row(Map0F38, PpNone, 0xF7, "bextr", K.Gy, K.Ey, K.By, flags: F.NoVexPrefix);
+        Add(Map0F3A, NativeInstructionCategory.Integer, "F0 rorx Gy,Ey,Ib VEX.F2.128 EVEX.F2{gpr}");
 
-        // BMI2.
-        Row(Map0F38, PpNone, 0xF5, "bzhi", K.Gy, K.Ey, K.By, flags: F.NoVexPrefix);
-        Row(Map0F38, PpF2, 0xF5, "pdep", K.Gy, K.By, K.Ey, flags: F.NoVexPrefix);
-        Row(Map0F38, PpF3, 0xF5, "pext", K.Gy, K.By, K.Ey, flags: F.NoVexPrefix);
-        Row(Map0F38, PpF2, 0xF6, "mulx", K.Gy, K.By, K.Ey, flags: F.NoVexPrefix);
-        Row(Map0F38, Pp66, 0xF7, "shlx", K.Gy, K.Ey, K.By, flags: F.NoVexPrefix);
-        Row(Map0F38, PpF3, 0xF7, "sarx", K.Gy, K.Ey, K.By, flags: F.NoVexPrefix);
-        Row(Map0F38, PpF2, 0xF7, "shrx", K.Gy, K.Ey, K.By, flags: F.NoVexPrefix);
-        Row(Map0F3A, PpF2, 0xF0, "rorx", K.Gy, K.Ey, K.Ib, flags: F.NoVexPrefix);
-
-        // ADX (legacy 0F 38).
-        Row(Map0F38, Pp66, 0xF6, "adcx", K.Gy, K.Ey);
-        Row(Map0F38, PpF3, 0xF6, "adox", K.Gy, K.Ey);
+        Add(Map7, NativeInstructionCategory.Integer, """
+            F5 bins Gy,By,Ey,Id VEX.NP.128 EVEX.NP{gpr}
+            F7 bext Gy,Ey,Id VEX.NP.128 EVEX.NP{gpr}
+            """);
     }
 }

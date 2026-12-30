@@ -1,257 +1,357 @@
+using Dotsider.Core.Analysis.Models;
+
 namespace Dotsider.Core.Analysis.Disasm.x64;
 
-using K = OperandKind;
-
 /// <summary>
-/// Registers the SSE, SSE2, SSE3, SSSE3, SSE4.1, and SSE4.2 opcodes over the 0F, 0F 38, and
-/// 0F 3A maps, keyed by their mandatory prefix (none / 66 / F3 / F2). The same rows are reused for
-/// the VEX (AVX) and EVEX (AVX-512) encodings by their family files, since the prefix and map
-/// collapse onto this key.
+/// The SSE to SSE4.2 instructions together with their VEX and EVEX forms where the mnemonic is the
+/// same apart from the leading <c>v</c>. Forms that EVEX renames, such as <c>vpandd</c>, are listed
+/// next to the instruction they come from.
 /// </summary>
 internal static partial class XarchTables
 {
-    private static void RegisterSse()
+    private static void AddSse()
     {
-        RegisterSseMoves();
-        RegisterSseArithmetic();
-        RegisterSseConvert();
-        RegisterSseLogicalCompare();
-        RegisterSsePackedInteger();
-        RegisterSse38();
-        RegisterSse3A();
+        AddSseMovesAndArithmetic();
+        AddSsePackedInteger();
+        AddSse38();
+        AddSse3A();
     }
 
-    private static void RegisterSseMoves()
-    {
-        // 10/11 mov[u]ps/pd/ss/sd.
-        Row(Map0F, PpNone, 0x10, "movups", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x10, "movupd", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0x10, "movss", K.Vx, K.Wss);
-        Row(Map0F, PpF2, 0x10, "movsd", K.Vx, K.Wsd);
-        Row(Map0F, PpNone, 0x11, "movups", K.Wx, K.Vx);
-        Row(Map0F, Pp66, 0x11, "movupd", K.Wx, K.Vx);
-        Row(Map0F, PpF3, 0x11, "movss", K.Wss, K.Vx);
-        Row(Map0F, PpF2, 0x11, "movsd", K.Wsd, K.Vx);
+    private static void AddSseMovesAndArithmetic() => Add(Map0F, NativeInstructionCategory.Vector, """
+        10 (v)movups V,W NP VEX.NP EVEX.NP.W0{kz}
+        10 (v)movupd V,W 66 VEX.66 EVEX.66.W1{kz}
+        10 (v)movss Vo,Md F3 VEX.F3 EVEX.F3.W0{kz}
+        10 (v)movss Vo,Ho,Uo F3 VEX.F3 EVEX.F3.W0{kz}
+        10 (v)movsd Vo,Mq F2 VEX.F2 EVEX.F2.W1{kz}
+        10 (v)movsd Vo,Ho,Uo F2 VEX.F2 EVEX.F2.W1{kz}
+        11 (v)movups W,V NP VEX.NP EVEX.NP.W0{kz}
+        11 (v)movupd W,V 66 VEX.66 EVEX.66.W1{kz}
+        11 (v)movss Md,Vo F3 VEX.F3 EVEX.F3.W0{k}
+        11 (v)movss Uo,Ho,Vo F3 VEX.F3 EVEX.F3.W0{kz}
+        11 (v)movsd Mq,Vo F2 VEX.F2 EVEX.F2.W1{k}
+        11 (v)movsd Uo,Ho,Vo F2 VEX.F2 EVEX.F2.W1{kz}
+        12 (v)movlps Vo,Ho,Mq NP VEX.NP.128 EVEX.NP.128.W0
+        12 (v)movhlps Vo,Ho,Uo NP VEX.NP.128 EVEX.NP.128.W0
+        12 (v)movlpd Vo,Ho,Mq 66 VEX.66.128 EVEX.66.128.W1
+        12 (v)movsldup V,W F3 VEX.F3 EVEX.F3.W0{kz}
+        12 (v)movddup Vo,Wq F2 VEX.F2.128 EVEX.F2.128.W1{kz}
+        12 vmovddup V,W VEX.F2.256 EVEX.F2.256.512.W1{kz}
+        13 (v)movlps Mq,Vo NP VEX.NP.128 EVEX.NP.128.W0
+        13 (v)movlpd Mq,Vo 66 VEX.66.128 EVEX.66.128.W1
+        14 (v)unpcklps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32}
+        14 (v)unpcklpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        15 (v)unpckhps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32}
+        15 (v)unpckhpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        16 (v)movhps Vo,Ho,Mq NP VEX.NP.128 EVEX.NP.128.W0
+        16 (v)movlhps Vo,Ho,Uo NP VEX.NP.128 EVEX.NP.128.W0
+        16 (v)movhpd Vo,Ho,Mq 66 VEX.66.128 EVEX.66.128.W1
+        16 (v)movshdup V,W F3 VEX.F3 EVEX.F3.W0{kz}
+        17 (v)movhps Mq,Vo NP VEX.NP.128 EVEX.NP.128.W0
+        17 (v)movhpd Mq,Vo 66 VEX.66.128 EVEX.66.128.W1
+        28 (v)movaps V,W NP VEX.NP EVEX.NP.W0{kz}
+        28 (v)movapd V,W 66 VEX.66 EVEX.66.W1{kz}
+        29 (v)movaps W,V NP VEX.NP EVEX.NP.W0{kz}
+        29 (v)movapd W,V 66 VEX.66 EVEX.66.W1{kz}
+        2A (v)cvtsi2ss Vo,Ho,Ey F3 VEX.F3 EVEX.F3{er}
+        2A (v)cvtsi2sd Vo,Ho,Ey F2 VEX.F2 EVEX.F2.W0{noer} EVEX.F2.W1{er}
+        2B (v)movntps Mx,V NP VEX.NP EVEX.NP.W0
+        2B (v)movntpd Mx,V 66 VEX.66 EVEX.66.W1
+        2B movntss Md,Vo F3
+        2B movntsd Mq,Vo F2
+        2C (v)cvttss2si Gy,Wd F3 VEX.F3 EVEX.F3{sae}
+        2C (v)cvttsd2si Gy,Wq F2 VEX.F2 EVEX.F2{sae}
+        2D (v)cvtss2si Gy,Wd F3 VEX.F3 EVEX.F3{er}
+        2D (v)cvtsd2si Gy,Wq F2 VEX.F2 EVEX.F2{er}
+        2E (v)ucomiss Vo,Wd NP VEX.NP EVEX.NP.W0{sae}
+        2E (v)ucomisd Vo,Wq 66 VEX.66 EVEX.66.W1{sae}
+        2F (v)comiss Vo,Wd NP VEX.NP EVEX.NP.W0{sae}
+        2F (v)comisd Vo,Wq 66 VEX.66 EVEX.66.W1{sae}
+        50 (v)movmskps Gd,U NP VEX.NP
+        50 (v)movmskpd Gd,U 66 VEX.66
+        51 (v)sqrtps V,W NP VEX.NP EVEX.NP.W0{kz,b32,er}
+        51 (v)sqrtpd V,W 66 VEX.66 EVEX.66.W1{kz,b64,er}
+        51 (v)sqrtss Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,er}
+        51 (v)sqrtsd Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,er}
+        52 (v)rsqrtps V,W NP VEX.NP
+        52 (v)rsqrtss Vo,Ho,Wd F3 VEX.F3
+        53 (v)rcpps V,W NP VEX.NP
+        53 (v)rcpss Vo,Ho,Wd F3 VEX.F3
+        54 (v)andps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32}
+        54 (v)andpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        55 (v)andnps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32}
+        55 (v)andnpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        56 (v)orps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32}
+        56 (v)orpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        57 (v)xorps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32}
+        57 (v)xorpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        58 (v)addps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32,er}
+        58 (v)addpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64,er}
+        58 (v)addss Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,er}
+        58 (v)addsd Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,er}
+        59 (v)mulps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32,er}
+        59 (v)mulpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64,er}
+        59 (v)mulss Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,er}
+        59 (v)mulsd Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,er}
+        5A (v)cvtps2pd V,Wh NP VEX.NP EVEX.NP.W0{kz,b32,sae}
+        5A (v)cvtpd2ps Vh,W 66 VEX.66 EVEX.66.W1{kz,b64,er}
+        5A (v)cvtss2sd Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,sae}
+        5A (v)cvtsd2ss Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,er}
+        5B (v)cvtdq2ps V,W NP VEX.NP EVEX.NP.W0{kz,b32,er}
+        5B (v)cvtps2dq V,W 66 VEX.66 EVEX.66.W0{kz,b32,er}
+        5B (v)cvttps2dq V,W F3 VEX.F3 EVEX.F3.W0{kz,b32,sae}
+        5C (v)subps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32,er}
+        5C (v)subpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64,er}
+        5C (v)subss Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,er}
+        5C (v)subsd Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,er}
+        5D (v)minps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32,sae}
+        5D (v)minpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64,sae}
+        5D (v)minss Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,sae}
+        5D (v)minsd Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,sae}
+        5E (v)divps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32,er}
+        5E (v)divpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64,er}
+        5E (v)divss Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,er}
+        5E (v)divsd Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,er}
+        5F (v)maxps V,H,W NP VEX.NP EVEX.NP.W0{kz,b32,sae}
+        5F (v)maxpd V,H,W 66 VEX.66 EVEX.66.W1{kz,b64,sae}
+        5F (v)maxss Vo,Ho,Wd F3 VEX.F3 EVEX.F3.W0{kz,sae}
+        5F (v)maxsd Vo,Ho,Wq F2 VEX.F2 EVEX.F2.W1{kz,sae}
+        7C (v)haddpd V,H,W 66 VEX.66
+        7C (v)haddps V,H,W F2 VEX.F2
+        7D (v)hsubpd V,H,W 66 VEX.66
+        7D (v)hsubps V,H,W F2 VEX.F2
+        AE/2 (v)ldmxcsr Md NP VEX.NP.128
+        AE/3 (v)stmxcsr Md NP VEX.NP.128
+        C2 (v)cmpps V,H,W,Ib NP VEX.NP
+        C2 (v)cmppd V,H,W,Ib 66 VEX.66
+        C2 (v)cmpss Vo,Ho,Wd,Ib F3 VEX.F3
+        C2 (v)cmpsd Vo,Ho,Wq,Ib F2 VEX.F2
+        C2 vcmpps KG,H,W,Ib EVEX.NP.W0{k,b32,sae}
+        C2 vcmppd KG,H,W,Ib EVEX.66.W1{k,b64,sae}
+        C2 vcmpss KG,Ho,Wd,Ib EVEX.F3.W0{k,sae}
+        C2 vcmpsd KG,Ho,Wq,Ib EVEX.F2.W1{k,sae}
+        C6 (v)shufps V,H,W,Ib NP VEX.NP EVEX.NP.W0{kz,b32}
+        C6 (v)shufpd V,H,W,Ib 66 VEX.66 EVEX.66.W1{kz,b64}
+        D0 (v)addsubpd V,H,W 66 VEX.66
+        D0 (v)addsubps V,H,W F2 VEX.F2
+        E6 (v)cvttpd2dq Vh,W 66 VEX.66 EVEX.66.W1{kz,b64,sae}
+        E6 (v)cvtdq2pd V,Wh F3 VEX.F3 EVEX.F3.W0{kz,b32,noer}
+        E6 (v)cvtpd2dq Vh,W F2 VEX.F2 EVEX.F2.W1{kz,b64,er}
+        """);
 
-        Row(Map0F, PpNone, 0x12, "movlps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x12, "movlpd", K.Vx, K.Wsd);
-        Row(Map0F, PpF3, 0x12, "movsldup", K.Vx, K.Wx);
-        Row(Map0F, PpF2, 0x12, "movddup", K.Vx, K.Wsd);
-        Row(Map0F, PpNone, 0x13, "movlps", K.Wx, K.Vx);
-        Row(Map0F, Pp66, 0x13, "movlpd", K.Wsd, K.Vx);
-        Row(Map0F, PpNone, 0x14, "unpcklps", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x14, "unpcklpd", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, PpNone, 0x15, "unpckhps", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x15, "unpckhpd", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, PpNone, 0x16, "movhps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x16, "movhpd", K.Vx, K.Wsd);
-        Row(Map0F, PpF3, 0x16, "movshdup", K.Vx, K.Wx);
-        Row(Map0F, PpNone, 0x17, "movhps", K.Wx, K.Vx);
-        Row(Map0F, Pp66, 0x17, "movhpd", K.Wsd, K.Vx);
+    private static void AddSsePackedInteger() => Add(Map0F, NativeInstructionCategory.Vector, """
+        60 (v)punpcklbw V,H,W 66 VEX.66 EVEX.66{kz}
+        61 (v)punpcklwd V,H,W 66 VEX.66 EVEX.66{kz}
+        62 (v)punpckldq V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        63 (v)packsswb V,H,W 66 VEX.66 EVEX.66{kz}
+        64 (v)pcmpgtb V,H,W 66 VEX.66
+        64 vpcmpgtb KG,H,W EVEX.66{k}
+        65 (v)pcmpgtw V,H,W 66 VEX.66
+        65 vpcmpgtw KG,H,W EVEX.66{k}
+        66 (v)pcmpgtd V,H,W 66 VEX.66
+        66 vpcmpgtd KG,H,W EVEX.66.W0{k,b32}
+        67 (v)packuswb V,H,W 66 VEX.66 EVEX.66{kz}
+        68 (v)punpckhbw V,H,W 66 VEX.66 EVEX.66{kz}
+        69 (v)punpckhwd V,H,W 66 VEX.66 EVEX.66{kz}
+        6A (v)punpckhdq V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        6B (v)packssdw V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        6C (v)punpcklqdq V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        6D (v)punpckhqdq V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        6E (v)movq Vo,Eq 66.W1 VEX.66.128.W1 EVEX.66.128.W1
+        6E (v)movd Vo,Ed 66 VEX.66.128.W0 EVEX.66.128.W0
+        6F (v)movdqa V,W 66 VEX.66
+        6F vmovdqa32 V,W EVEX.66.W0{kz}
+        6F vmovdqa64 V,W EVEX.66.W1{kz}
+        6F (v)movdqu V,W F3 VEX.F3
+        6F vmovdqu32 V,W EVEX.F3.W0{kz}
+        6F vmovdqu64 V,W EVEX.F3.W1{kz}
+        6F vmovdqu8 V,W EVEX.F2.W0{kz}
+        6F vmovdqu16 V,W EVEX.F2.W1{kz}
+        70 (v)pshufd V,W,Ib 66 VEX.66 EVEX.66.W0{kz,b32}
+        70 (v)pshufhw V,W,Ib F3 VEX.F3 EVEX.F3{kz}
+        70 (v)pshuflw V,W,Ib F2 VEX.F2 EVEX.F2{kz}
+        71/2 (v)psrlw H,U,Ib 66 VEX.66
+        71/2 vpsrlw H,W,Ib EVEX.66{kz}
+        71/4 (v)psraw H,U,Ib 66 VEX.66
+        71/4 vpsraw H,W,Ib EVEX.66{kz}
+        71/6 (v)psllw H,U,Ib 66 VEX.66
+        71/6 vpsllw H,W,Ib EVEX.66{kz}
+        72/2 (v)psrld H,U,Ib 66 VEX.66
+        72/2 vpsrld H,W,Ib EVEX.66.W0{kz,b32}
+        72/4 (v)psrad H,U,Ib 66 VEX.66
+        72/4 vpsrad H,W,Ib EVEX.66.W0{kz,b32}
+        72/4 vpsraq H,W,Ib EVEX.66.W1{kz,b64}
+        72/6 (v)pslld H,U,Ib 66 VEX.66
+        72/6 vpslld H,W,Ib EVEX.66.W0{kz,b32}
+        73/2 (v)psrlq H,U,Ib 66 VEX.66
+        73/2 vpsrlq H,W,Ib EVEX.66.W1{kz,b64}
+        73/3 (v)psrldq H,U,Ib 66 VEX.66
+        73/3 vpsrldq H,W,Ib EVEX.66
+        73/6 (v)psllq H,U,Ib 66 VEX.66
+        73/6 vpsllq H,W,Ib EVEX.66.W1{kz,b64}
+        73/7 (v)pslldq H,U,Ib 66 VEX.66
+        73/7 vpslldq H,W,Ib EVEX.66
+        74 (v)pcmpeqb V,H,W 66 VEX.66
+        74 vpcmpeqb KG,H,W EVEX.66{k}
+        75 (v)pcmpeqw V,H,W 66 VEX.66
+        75 vpcmpeqw KG,H,W EVEX.66{k}
+        76 (v)pcmpeqd V,H,W 66 VEX.66
+        76 vpcmpeqd KG,H,W EVEX.66.W0{k,b32}
+        77 vzeroupper - VEX.NP.128
+        77 vzeroall - VEX.NP.256
+        7E (v)movq Eq,Vo 66.W1 VEX.66.128.W1 EVEX.66.128.W1
+        7E (v)movd Ed,Vo 66 VEX.66.128.W0 EVEX.66.128.W0
+        7E (v)movq Vo,Wq F3 VEX.F3.128 EVEX.F3.128.W1
+        7F (v)movdqa W,V 66 VEX.66
+        7F vmovdqa32 W,V EVEX.66.W0{kz}
+        7F vmovdqa64 W,V EVEX.66.W1{kz}
+        7F (v)movdqu W,V F3 VEX.F3
+        7F vmovdqu32 W,V EVEX.F3.W0{kz}
+        7F vmovdqu64 W,V EVEX.F3.W1{kz}
+        7F vmovdqu8 W,V EVEX.F2.W0{kz}
+        7F vmovdqu16 W,V EVEX.F2.W1{kz}
+        C4 (v)pinsrw Vo,Ho,Rd/Mw,Ib 66 VEX.66.128 EVEX.66.128
+        C5 (v)pextrw Gd,Uo,Ib 66 VEX.66.128 EVEX.66.128
+        D1 (v)psrlw V,H,Wo 66 VEX.66 EVEX.66{kz}
+        D2 (v)psrld V,H,Wo 66 VEX.66 EVEX.66.W0{kz}
+        D3 (v)psrlq V,H,Wo 66 VEX.66 EVEX.66.W1{kz}
+        D4 (v)paddq V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        D5 (v)pmullw V,H,W 66 VEX.66 EVEX.66{kz}
+        D6 (v)movq Wq,Vo 66 VEX.66.128 EVEX.66.128.W1
+        D7 (v)pmovmskb Gd,U 66 VEX.66
+        D8 (v)psubusb V,H,W 66 VEX.66 EVEX.66{kz}
+        D9 (v)psubusw V,H,W 66 VEX.66 EVEX.66{kz}
+        DA (v)pminub V,H,W 66 VEX.66 EVEX.66{kz}
+        DB (v)pand V,H,W 66 VEX.66
+        DB vpandd V,H,W EVEX.66.W0{kz,b32}
+        DB vpandq V,H,W EVEX.66.W1{kz,b64}
+        DC (v)paddusb V,H,W 66 VEX.66 EVEX.66{kz}
+        DD (v)paddusw V,H,W 66 VEX.66 EVEX.66{kz}
+        DE (v)pmaxub V,H,W 66 VEX.66 EVEX.66{kz}
+        DF (v)pandn V,H,W 66 VEX.66
+        DF vpandnd V,H,W EVEX.66.W0{kz,b32}
+        DF vpandnq V,H,W EVEX.66.W1{kz,b64}
+        E0 (v)pavgb V,H,W 66 VEX.66 EVEX.66{kz}
+        E1 (v)psraw V,H,Wo 66 VEX.66 EVEX.66{kz}
+        E2 (v)psrad V,H,Wo 66 VEX.66 EVEX.66.W0{kz}
+        E2 vpsraq V,H,Wo EVEX.66.W1{kz}
+        E3 (v)pavgw V,H,W 66 VEX.66 EVEX.66{kz}
+        E4 (v)pmulhuw V,H,W 66 VEX.66 EVEX.66{kz}
+        E5 (v)pmulhw V,H,W 66 VEX.66 EVEX.66{kz}
+        E7 (v)movntdq Mx,V 66 VEX.66 EVEX.66.W0
+        E8 (v)psubsb V,H,W 66 VEX.66 EVEX.66{kz}
+        E9 (v)psubsw V,H,W 66 VEX.66 EVEX.66{kz}
+        EA (v)pminsw V,H,W 66 VEX.66 EVEX.66{kz}
+        EB (v)por V,H,W 66 VEX.66
+        EB vpord V,H,W EVEX.66.W0{kz,b32}
+        EB vporq V,H,W EVEX.66.W1{kz,b64}
+        EC (v)paddsb V,H,W 66 VEX.66 EVEX.66{kz}
+        ED (v)paddsw V,H,W 66 VEX.66 EVEX.66{kz}
+        EE (v)pmaxsw V,H,W 66 VEX.66 EVEX.66{kz}
+        EF (v)pxor V,H,W 66 VEX.66
+        EF vpxord V,H,W EVEX.66.W0{kz,b32}
+        EF vpxorq V,H,W EVEX.66.W1{kz,b64}
+        F0 (v)lddqu V,Mx F2 VEX.F2
+        F1 (v)psllw V,H,Wo 66 VEX.66 EVEX.66{kz}
+        F2 (v)pslld V,H,Wo 66 VEX.66 EVEX.66.W0{kz}
+        F3 (v)psllq V,H,Wo 66 VEX.66 EVEX.66.W1{kz}
+        F4 (v)pmuludq V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        F5 (v)pmaddwd V,H,W 66 VEX.66 EVEX.66{kz}
+        F6 (v)psadbw V,H,W 66 VEX.66 EVEX.66
+        F7 (v)maskmovdqu Vo,Uo 66 VEX.66.128 ds
+        F8 (v)psubb V,H,W 66 VEX.66 EVEX.66{kz}
+        F9 (v)psubw V,H,W 66 VEX.66 EVEX.66{kz}
+        FA (v)psubd V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        FB (v)psubq V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        FC (v)paddb V,H,W 66 VEX.66 EVEX.66{kz}
+        FD (v)paddw V,H,W 66 VEX.66 EVEX.66{kz}
+        FE (v)paddd V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        """);
 
-        Row(Map0F, PpNone, 0x28, "movaps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x28, "movapd", K.Vx, K.Wx);
-        Row(Map0F, PpNone, 0x29, "movaps", K.Wx, K.Vx);
-        Row(Map0F, Pp66, 0x29, "movapd", K.Wx, K.Vx);
+    private static void AddSse38() => Add(Map0F38, NativeInstructionCategory.Vector, """
+        00 (v)pshufb V,H,W 66 VEX.66 EVEX.66{kz}
+        01 (v)phaddw V,H,W 66 VEX.66
+        02 (v)phaddd V,H,W 66 VEX.66
+        03 (v)phaddsw V,H,W 66 VEX.66
+        04 (v)pmaddubsw V,H,W 66 VEX.66 EVEX.66{kz}
+        05 (v)phsubw V,H,W 66 VEX.66
+        06 (v)phsubd V,H,W 66 VEX.66
+        07 (v)phsubsw V,H,W 66 VEX.66
+        08 (v)psignb V,H,W 66 VEX.66
+        09 (v)psignw V,H,W 66 VEX.66
+        0A (v)psignd V,H,W 66 VEX.66
+        0B (v)pmulhrsw V,H,W 66 VEX.66 EVEX.66{kz}
+        10 pblendvb V,W,xmm0 66
+        14 blendvps V,W,xmm0 66
+        15 blendvpd V,W,xmm0 66
+        17 (v)ptest V,W 66 VEX.66
+        1C (v)pabsb V,W 66 VEX.66 EVEX.66{kz}
+        1D (v)pabsw V,W 66 VEX.66 EVEX.66{kz}
+        1E (v)pabsd V,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        20 (v)pmovsxbw V,Wh 66 VEX.66 EVEX.66{kz}
+        21 (v)pmovsxbd V,Wc 66 VEX.66 EVEX.66{kz}
+        22 (v)pmovsxbq V,We 66 VEX.66 EVEX.66{kz}
+        23 (v)pmovsxwd V,Wh 66 VEX.66 EVEX.66{kz}
+        24 (v)pmovsxwq V,Wc 66 VEX.66 EVEX.66{kz}
+        25 (v)pmovsxdq V,Wh 66 VEX.66 EVEX.66.W0{kz}
+        28 (v)pmuldq V,H,W 66 VEX.66 EVEX.66.W1{kz,b64}
+        29 (v)pcmpeqq V,H,W 66 VEX.66
+        29 vpcmpeqq KG,H,W EVEX.66.W1{k,b64}
+        2A (v)movntdqa V,Mx 66 VEX.66 EVEX.66.W0
+        2B (v)packusdw V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        30 (v)pmovzxbw V,Wh 66 VEX.66 EVEX.66{kz}
+        31 (v)pmovzxbd V,Wc 66 VEX.66 EVEX.66{kz}
+        32 (v)pmovzxbq V,We 66 VEX.66 EVEX.66{kz}
+        33 (v)pmovzxwd V,Wh 66 VEX.66 EVEX.66{kz}
+        34 (v)pmovzxwq V,Wc 66 VEX.66 EVEX.66{kz}
+        35 (v)pmovzxdq V,Wh 66 VEX.66 EVEX.66.W0{kz}
+        37 (v)pcmpgtq V,H,W 66 VEX.66
+        37 vpcmpgtq KG,H,W EVEX.66.W1{k,b64}
+        38 (v)pminsb V,H,W 66 VEX.66 EVEX.66{kz}
+        39 (v)pminsd V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        39 vpminsq V,H,W EVEX.66.W1{kz,b64}
+        3A (v)pminuw V,H,W 66 VEX.66 EVEX.66{kz}
+        3B (v)pminud V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        3B vpminuq V,H,W EVEX.66.W1{kz,b64}
+        3C (v)pmaxsb V,H,W 66 VEX.66 EVEX.66{kz}
+        3D (v)pmaxsd V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        3D vpmaxsq V,H,W EVEX.66.W1{kz,b64}
+        3E (v)pmaxuw V,H,W 66 VEX.66 EVEX.66{kz}
+        3F (v)pmaxud V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        3F vpmaxuq V,H,W EVEX.66.W1{kz,b64}
+        40 (v)pmulld V,H,W 66 VEX.66 EVEX.66.W0{kz,b32}
+        40 vpmullq V,H,W EVEX.66.W1{kz,b64}
+        41 (v)phminposuw Vo,Wo 66 VEX.66.128
+        """);
 
-        // movd/movq to/from GPR.
-        Row(Map0F, Pp66, 0x6E, "movd", K.Vx, K.Ev);
-        Row(Map0F, Pp66, 0x7E, "movd", K.Ev, K.Vx);
-        Row(Map0F, PpF3, 0x7E, "movq", K.Vx, K.Wsd);
-        Row(Map0F, Pp66, 0xD6, "movq", K.Wsd, K.Vx);
-
-        // movdqa/movdqu.
-        Row(Map0F, Pp66, 0x6F, "movdqa", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0x6F, "movdqu", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x7F, "movdqa", K.Wx, K.Vx);
-        Row(Map0F, PpF3, 0x7F, "movdqu", K.Wx, K.Vx);
-
-        // movmskps/pd, pmovmskb.
-        Row(Map0F, PpNone, 0x50, "movmskps", K.Gd, K.Wx);
-        Row(Map0F, Pp66, 0x50, "movmskpd", K.Gd, K.Wx);
-        Row(Map0F, Pp66, 0xD7, "pmovmskb", K.Gd, K.Wx);
-
-        // non-temporal stores.
-        Row(Map0F, PpNone, 0x2B, "movntps", K.Wx, K.Vx);
-        Row(Map0F, Pp66, 0x2B, "movntpd", K.Wx, K.Vx);
-        Row(Map0F, Pp66, 0xE7, "movntdq", K.Wx, K.Vx);
-        Row(Map0F, PpF2, 0xF0, "lddqu", K.Vx, K.Wx);
-    }
-
-    private static void RegisterSseArithmetic()
-    {
-        Packed("add", 0x58);
-        Packed("mul", 0x59);
-        Packed("sub", 0x5C);
-        Packed("min", 0x5D);
-        Packed("div", 0x5E);
-        Packed("max", 0x5F);
-        Row(Map0F, PpNone, 0x51, "sqrtps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x51, "sqrtpd", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0x51, "sqrtss", K.Vx, K.Wss);
-        Row(Map0F, PpF2, 0x51, "sqrtsd", K.Vx, K.Wsd);
-        Row(Map0F, PpNone, 0x52, "rsqrtps", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0x52, "rsqrtss", K.Vx, K.Wss);
-        Row(Map0F, PpNone, 0x53, "rcpps", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0x53, "rcpss", K.Vx, K.Wss);
-        Row(Map0F, PpF2, 0x7C, "haddps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x7C, "haddpd", K.Vx, K.Wx);
-        Row(Map0F, PpF2, 0x7D, "hsubps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x7D, "hsubpd", K.Vx, K.Wx);
-        Row(Map0F, PpF2, 0xD0, "addsubps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0xD0, "addsubpd", K.Vx, K.Wx);
-    }
-
-    private static void Packed(string op, int opcode)
-    {
-        // Three-operand under VEX/EVEX (Vx, Hx, W); legacy decode drops the Hx (vvvv) source.
-        Row(Map0F, PpNone, opcode, op + "ps", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, opcode, op + "pd", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, PpF3, opcode, op + "ss", K.Vx, K.Hx, K.Wss);
-        Row(Map0F, PpF2, opcode, op + "sd", K.Vx, K.Hx, K.Wsd);
-    }
-
-    private static void RegisterSseConvert()
-    {
-        Row(Map0F, PpF3, 0x2A, "cvtsi2ss", K.Vx, K.Ev);
-        Row(Map0F, PpF2, 0x2A, "cvtsi2sd", K.Vx, K.Ev);
-        Row(Map0F, PpF3, 0x2C, "cvttss2si", K.Gy, K.Wss);
-        Row(Map0F, PpF2, 0x2C, "cvttsd2si", K.Gy, K.Wsd);
-        Row(Map0F, PpF3, 0x2D, "cvtss2si", K.Gy, K.Wss);
-        Row(Map0F, PpF2, 0x2D, "cvtsd2si", K.Gy, K.Wsd);
-        Row(Map0F, PpNone, 0x5A, "cvtps2pd", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x5A, "cvtpd2ps", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0x5A, "cvtss2sd", K.Vx, K.Wss);
-        Row(Map0F, PpF2, 0x5A, "cvtsd2ss", K.Vx, K.Wsd);
-        Row(Map0F, PpNone, 0x5B, "cvtdq2ps", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0x5B, "cvtps2dq", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0x5B, "cvttps2dq", K.Vx, K.Wx);
-        Row(Map0F, PpNone, 0xE6, "cvtdq2pd", K.Vx, K.Wx);
-        Row(Map0F, Pp66, 0xE6, "cvttpd2dq", K.Vx, K.Wx);
-        Row(Map0F, PpF3, 0xE6, "cvtdq2pd", K.Vx, K.Wx);
-        Row(Map0F, PpNone, 0x2E, "ucomiss", K.Vx, K.Wss);
-        Row(Map0F, Pp66, 0x2E, "ucomisd", K.Vx, K.Wsd);
-        Row(Map0F, PpNone, 0x2F, "comiss", K.Vx, K.Wss);
-        Row(Map0F, Pp66, 0x2F, "comisd", K.Vx, K.Wsd);
-    }
-
-    private static void RegisterSseLogicalCompare()
-    {
-        Row(Map0F, PpNone, 0x54, "andps", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x54, "andpd", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, PpNone, 0x55, "andnps", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x55, "andnpd", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, PpNone, 0x56, "orps", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x56, "orpd", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, PpNone, 0x57, "xorps", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x57, "xorpd", K.Vx, K.Hx, K.Wx);
-
-        Row(Map0F, PpNone, 0xC2, "cmpps", K.Vx, K.Hx, K.Wx, K.Ib);
-        Row(Map0F, Pp66, 0xC2, "cmppd", K.Vx, K.Hx, K.Wx, K.Ib);
-        Row(Map0F, PpF3, 0xC2, "cmpss", K.Vx, K.Hx, K.Wss, K.Ib);
-        Row(Map0F, PpF2, 0xC2, "cmpsd", K.Vx, K.Hx, K.Wsd, K.Ib);
-        Row(Map0F, PpNone, 0xC6, "shufps", K.Vx, K.Hx, K.Wx, K.Ib);
-        Row(Map0F, Pp66, 0xC6, "shufpd", K.Vx, K.Hx, K.Wx, K.Ib);
-    }
-
-    private static void RegisterSsePackedInteger()
-    {
-        // Shuffles.
-        Row(Map0F, Pp66, 0x70, "pshufd", K.Vx, K.Wx, K.Ib);
-        Row(Map0F, PpF3, 0x70, "pshufhw", K.Vx, K.Wx, K.Ib);
-        Row(Map0F, PpF2, 0x70, "pshuflw", K.Vx, K.Wx, K.Ib);
-
-        // Unpacks.
-        (int op, string name)[] unpack =
-        [
-            (0x60, "punpcklbw"), (0x61, "punpcklwd"), (0x62, "punpckldq"), (0x63, "packsswb"),
-            (0x64, "pcmpgtb"), (0x65, "pcmpgtw"), (0x66, "pcmpgtd"), (0x67, "packuswb"),
-            (0x68, "punpckhbw"), (0x69, "punpckhwd"), (0x6A, "punpckhdq"), (0x6B, "packssdw"),
-            (0x6C, "punpcklqdq"), (0x6D, "punpckhqdq"),
-        ];
-        foreach (var (op, name) in unpack) Row(Map0F, Pp66, op, name, K.Vx, K.Hx, K.Wx);
-
-        Row(Map0F, Pp66, 0x74, "pcmpeqb", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x75, "pcmpeqw", K.Vx, K.Hx, K.Wx);
-        Row(Map0F, Pp66, 0x76, "pcmpeqd", K.Vx, K.Hx, K.Wx);
-
-        // Arithmetic/logical packed integer (D0-FF).
-        (int op, string name)[] packedInt =
-        [
-            (0xD1, "psrlw"), (0xD2, "psrld"), (0xD3, "psrlq"), (0xD4, "paddq"), (0xD5, "pmullw"),
-            (0xD8, "psubusb"), (0xD9, "psubusw"), (0xDA, "pminub"), (0xDB, "pand"), (0xDC, "paddusb"),
-            (0xDD, "paddusw"), (0xDE, "pmaxub"), (0xDF, "pandn"), (0xE0, "pavgb"), (0xE1, "psraw"),
-            (0xE2, "psrad"), (0xE3, "pavgw"), (0xE4, "pmulhuw"), (0xE5, "pmulhw"), (0xE8, "psubsb"),
-            (0xE9, "psubsw"), (0xEA, "pminsw"), (0xEB, "por"), (0xEC, "paddsb"), (0xED, "paddsw"),
-            (0xEE, "pmaxsw"), (0xEF, "pxor"), (0xF1, "psllw"), (0xF2, "pslld"), (0xF3, "psllq"),
-            (0xF4, "pmuludq"), (0xF5, "pmaddwd"), (0xF6, "psadbw"), (0xF8, "psubb"), (0xF9, "psubw"),
-            (0xFA, "psubd"), (0xFB, "psubq"), (0xFC, "paddb"), (0xFD, "paddw"), (0xFE, "paddd"),
-        ];
-        foreach (var (op, name) in packedInt) Row(Map0F, Pp66, op, name, K.Vx, K.Hx, K.Wx);
-
-        // Shift-by-immediate groups (71/72/73) — reg selects psrlw/psraw/psllw etc.
-        Row(Map0F, Pp66, 0x71, null, K.Wx, K.Ib, flags: OpFlags.Group, groupOrTuple: GrpShiftW);
-        Row(Map0F, Pp66, 0x72, null, K.Wx, K.Ib, flags: OpFlags.Group, groupOrTuple: GrpShiftD);
-        Row(Map0F, Pp66, 0x73, null, K.Wx, K.Ib, flags: OpFlags.Group, groupOrTuple: GrpShiftQ);
-        Group(GrpShiftW, 2, "psrlw"); Group(GrpShiftW, 4, "psraw"); Group(GrpShiftW, 6, "psllw");
-        Group(GrpShiftD, 2, "psrld"); Group(GrpShiftD, 4, "psrad"); Group(GrpShiftD, 6, "pslld");
-        Group(GrpShiftQ, 2, "psrlq"); Group(GrpShiftQ, 3, "psrldq");
-        Group(GrpShiftQ, 6, "psllq"); Group(GrpShiftQ, 7, "pslldq");
-    }
-
-    private static void RegisterSse38()
-    {
-        // SSSE3 / SSE4.1 / SSE4.2 over 0F 38 (all 66-prefixed). Three-operand under VEX.
-        (int op, string name)[] threeOp =
-        [
-            (0x00, "pshufb"), (0x01, "phaddw"), (0x02, "phaddd"), (0x03, "phaddsw"), (0x04, "pmaddubsw"),
-            (0x05, "phsubw"), (0x06, "phsubd"), (0x07, "phsubsw"), (0x08, "psignb"), (0x09, "psignw"),
-            (0x0A, "psignd"), (0x0B, "pmulhrsw"), (0x28, "pmuldq"), (0x29, "pcmpeqq"), (0x2B, "packusdw"),
-            (0x37, "pcmpgtq"), (0x38, "pminsb"), (0x39, "pminsd"), (0x3A, "pminuw"), (0x3B, "pminud"),
-            (0x3C, "pmaxsb"), (0x3D, "pmaxsd"), (0x3E, "pmaxuw"), (0x3F, "pmaxud"), (0x40, "pmulld"),
-        ];
-        foreach (var (op, name) in threeOp) Row(Map0F38, Pp66, op, name, K.Vx, K.Hx, K.Wx);
-
-        // Two-operand (unary) 0F 38 ops.
-        (int op, string name)[] twoOp =
-        [
-            (0x1C, "pabsb"), (0x1D, "pabsw"), (0x1E, "pabsd"),
-            (0x20, "pmovsxbw"), (0x21, "pmovsxbd"), (0x22, "pmovsxbq"), (0x23, "pmovsxwd"), (0x24, "pmovsxwq"),
-            (0x25, "pmovsxdq"), (0x30, "pmovzxbw"), (0x31, "pmovzxbd"), (0x32, "pmovzxbq"), (0x33, "pmovzxwd"),
-            (0x34, "pmovzxwq"), (0x35, "pmovzxdq"), (0x41, "phminposuw"), (0x17, "ptest"), (0x2A, "movntdqa"),
-        ];
-        foreach (var (op, name) in twoOp) Row(Map0F38, Pp66, op, name, K.Vx, K.Wx);
-
-        // crc32 (SSE4.2, F2 prefix) — GPR destination, no vvvv.
-        Row(Map0F38, PpF2, 0xF0, "crc32", K.Gy, K.Eb, flags: OpFlags.NoVexPrefix);
-        Row(Map0F38, PpF2, 0xF1, "crc32", K.Gy, K.Ev, flags: OpFlags.NoVexPrefix);
-    }
-
-    private static void RegisterSse3A()
-    {
-        // Three-operand + imm8 under VEX.
-        (int op, string name)[] threeOp =
-        [
-            (0x0C, "blendps"), (0x0D, "blendpd"), (0x0E, "pblendw"), (0x0F, "palignr"),
-            (0x40, "dpps"), (0x41, "dppd"), (0x42, "mpsadbw"),
-        ];
-        foreach (var (op, name) in threeOp) Row(Map0F3A, Pp66, op, name, K.Vx, K.Hx, K.Wx, K.Ib);
-
-        // Two-operand + imm8.
-        (int op, string name)[] twoOp =
-        [
-            (0x08, "roundps"), (0x09, "roundpd"), (0x0A, "roundss"), (0x0B, "roundsd"),
-            (0x60, "pcmpestrm"), (0x61, "pcmpestri"), (0x62, "pcmpistrm"), (0x63, "pcmpistri"),
-        ];
-        foreach (var (op, name) in twoOp) Row(Map0F3A, Pp66, op, name, K.Vx, K.Wx, K.Ib);
-
-        // Insert/extract carry a GPR or memory operand.
-        Row(Map0F3A, Pp66, 0x14, "pextrb", K.Ev, K.Vx, K.Ib);
-        Row(Map0F3A, Pp66, 0x15, "pextrw", K.Ev, K.Vx, K.Ib);
-        Row(Map0F3A, Pp66, 0x16, "pextrd", K.Ev, K.Vx, K.Ib);
-        Row(Map0F3A, Pp66, 0x17, "extractps", K.Ev, K.Vx, K.Ib);
-        Row(Map0F3A, Pp66, 0x20, "pinsrb", K.Vx, K.Ev, K.Ib);
-        Row(Map0F3A, Pp66, 0x21, "insertps", K.Vx, K.Wss, K.Ib);
-        Row(Map0F3A, Pp66, 0x22, "pinsrd", K.Vx, K.Ev, K.Ib);
-    }
+    private static void AddSse3A() => Add(Map0F3A, NativeInstructionCategory.Vector, """
+        08 (v)roundps V,W,Ib 66 VEX.66
+        08 vrndscaleps V,W,Ib EVEX.66.W0{kz,b32,sae}
+        09 (v)roundpd V,W,Ib 66 VEX.66
+        09 vrndscalepd V,W,Ib EVEX.66.W1{kz,b64,sae}
+        0A (v)roundss Vo,Ho,Wd,Ib 66 VEX.66
+        0A vrndscaless Vo,Ho,Wd,Ib EVEX.66.W0{kz,sae}
+        0B (v)roundsd Vo,Ho,Wq,Ib 66 VEX.66
+        0B vrndscalesd Vo,Ho,Wq,Ib EVEX.66.W1{kz,sae}
+        0C (v)blendps V,H,W,Ib 66 VEX.66
+        0D (v)blendpd V,H,W,Ib 66 VEX.66
+        0E (v)pblendw V,H,W,Ib 66 VEX.66
+        0F (v)palignr V,H,W,Ib 66 VEX.66 EVEX.66{kz}
+        14 (v)pextrb Rd/Mb,Vo,Ib 66 VEX.66.128 EVEX.66.128
+        15 (v)pextrw Rd/Mw,Vo,Ib 66 VEX.66.128 EVEX.66.128
+        16 (v)pextrq Eq,Vo,Ib 66.W1 VEX.66.128.W1 EVEX.66.128.W1
+        16 (v)pextrd Ed,Vo,Ib 66 VEX.66.128.W0 EVEX.66.128.W0
+        17 (v)extractps Ed,Vo,Ib 66 VEX.66.128 EVEX.66.128
+        20 (v)pinsrb Vo,Ho,Rd/Mb,Ib 66 VEX.66.128 EVEX.66.128
+        21 (v)insertps Vo,Ho,Wd,Ib 66 VEX.66.128 EVEX.66.128.W0
+        22 (v)pinsrq Vo,Ho,Eq,Ib 66.W1 VEX.66.128.W1 EVEX.66.128.W1
+        22 (v)pinsrd Vo,Ho,Ed,Ib 66 VEX.66.128.W0 EVEX.66.128.W0
+        40 (v)dpps V,H,W,Ib 66 VEX.66
+        41 (v)dppd Vo,Ho,Wo,Ib 66 VEX.66.128
+        42 (v)mpsadbw V,H,W,Ib 66 VEX.66 EVEX.F3.W0{kz}
+        42 vdbpsadbw V,H,W,Ib EVEX.66.W0{kz}
+        60 (v)pcmpestrm Vo,Wo,Ib 66 VEX.66.128
+        61 (v)pcmpestri Vo,Wo,Ib 66 VEX.66.128
+        62 (v)pcmpistrm Vo,Wo,Ib 66 VEX.66.128
+        63 (v)pcmpistri Vo,Wo,Ib 66 VEX.66.128
+        """);
 }
