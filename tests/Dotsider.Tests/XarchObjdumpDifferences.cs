@@ -235,11 +235,7 @@ internal static partial class XarchObjdumpComparison
         if (Withdrawn.Contains(name)) return true;
         // Prefixes with nothing after them.
         if (operands.Length == 0 && name is "data16" or "rex2" or "repz" or "repnz") return true;
-        if (text.Contains("BCST", StringComparison.Ordinal))
-        {
-            if (WithoutBroadcast.Contains(name)) return true;
-        }
-
+        if (text.Contains("BCST", StringComparison.Ordinal) && WithoutBroadcast.Contains(name)) return true;
         if (HasUndefinedField(name, slot)) return true;
 
         if (operands.Contains("{k", StringComparison.Ordinal)
