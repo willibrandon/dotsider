@@ -104,9 +104,8 @@ public sealed class ElfRelocationTests
         packed = Patch(packed, is64Bit, dynamic + 2 * word, 35); // DT_RELRSZ
         packed = Patch(packed, is64Bit, dynamic + 3 * word, ulong.MaxValue);
 
-        foreach (var candidate in new[] { image, packed })
+        foreach (var section in new[] { image, packed }.Select(candidate => ReadSection(candidate, is64Bit)))
         {
-            var section = ReadSection(candidate, is64Bit);
             Assert.AreEqual(Start, section.VirtualAddress);
             Assert.AreEqual((long)(End - Start), section.Size);
         }
