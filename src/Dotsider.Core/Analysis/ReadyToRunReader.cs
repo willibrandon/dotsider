@@ -45,12 +45,14 @@ internal static class ReadyToRunReader
         if (!hasEndField && info.EntrySize != newRowSize) return [];
 
         var rowsStart = info.HeaderOffset + HeaderSize;
+        var pointers = new NativePointerReader(
+            bytes, addressSpace, rowsStart, info.SectionCount * info.EntrySize);
 
         // On Mach-O the Start/End pointers are chained-fixup encoded; determine which rebase
         // form the image uses so pointers into zero-fill regions (which never map to a file)
-        // still decode correctly. Non-Mach-O images use their pointers directly.
+        // still decode correctly. PE and ELF pointers need no decoding.
         var offsetForm = addressSpace.MachOChained
-            && CalibrateChainedForm(bytes, info, addressSpace, rowsStart);
+            && CalibrateChainedForm(bytes, info, addressSpace, pointers, rowsStart);
 
         var sections = new List<RtrSection>(info.SectionCount);
         for (var i = 0; i < info.SectionCount; i++)
@@ -65,12 +67,12 @@ internal static class ReadyToRunReader
             if (hasEndField)
             {
                 if (!TryDecode(
-                        ReadPointer(bytes, row + 8, pointerSize),
+                        pointers.Read(row - rowsStart + 8),
                         addressSpace,
                         offsetForm,
                         out start)
                     || !TryDecode(
-                        ReadPointer(bytes, row + 8 + pointerSize, pointerSize),
+                        pointers.Read(row - rowsStart + 8 + pointerSize),
                         addressSpace,
                         offsetForm,
                         out var end))
@@ -88,7 +90,7 @@ internal static class ReadyToRunReader
                 size = BinaryPrimitives.ReadInt32LittleEndian(bytes[(row + 4)..]);
                 if (size < 0) continue;
                 if (!TryDecode(
-                    ReadPointer(bytes, row + 8, pointerSize),
+                    pointers.Read(row - rowsStart + 8),
                     addressSpace,
                     offsetForm,
                     out start))
@@ -135,7 +137,11 @@ internal static class ReadyToRunReader
     /// to the image-base-offset form (arm64) when the signal is unavailable.
     /// </summary>
     private static bool CalibrateChainedForm(
-        ReadOnlySpan<byte> bytes, NativeAotInfo info, NativeAddressSpace addressSpace, int rowsStart)
+        ReadOnlySpan<byte> bytes,
+        NativeAotInfo info,
+        NativeAddressSpace addressSpace,
+        NativePointerReader pointers,
+        int rowsStart)
     {
         for (var i = 0; i < info.SectionCount; i++)
         {
@@ -143,7 +149,7 @@ internal static class ReadyToRunReader
             if (row + info.EntrySize > bytes.Length) break;
             if (BinaryPrimitives.ReadInt32LittleEndian(bytes[row..]) != EmbeddedMetadata) continue;
 
-            var raw = ReadPointer(bytes, row + 8, addressSpace.PointerSize);
+            var raw = pointers.Read(row - rowsStart + 8);
             foreach (var offsetForm in stackalloc[] { true, false })
             {
                 if (NativeAddressSpace.TryDecodeChainedRebase(
@@ -171,11 +177,6 @@ internal static class ReadyToRunReader
         if (section.FileOffset is not { } offset || section.Size <= 0) return null;
         return (offset, (int)section.Size);
     }
-
-    private static ulong ReadPointer(ReadOnlySpan<byte> bytes, int offset, int pointerSize) =>
-        pointerSize == 8
-            ? BinaryPrimitives.ReadUInt64LittleEndian(bytes[offset..])
-            : BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
 
     private static string SectionName(int sectionId) => sectionId switch
     {

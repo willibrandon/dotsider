@@ -16,7 +16,7 @@ dotnet build Dotsider.slnx
 dotnet test --solution Dotsider.slnx
 ```
 
-First test run is slower — the test setup prepares the 39-project sample matrix and restores its NuGet packages. Platform-specific fixtures are built where supported, and subsequent runs use cache.
+First test run is slower — the test setup prepares the 39-project sample matrix and restores its NuGet packages. Platform-specific fixtures are built where supported, and subsequent runs use cache. On Linux, install `lld` to run the tests that compare Native AOT output from both linkers; without it they are skipped.
 
 ### Development container
 

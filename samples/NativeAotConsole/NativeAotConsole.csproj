@@ -12,6 +12,11 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- The tests also publish this program with lld, once with its relative relocations packed (RELR). -->
+  <ItemGroup Condition="'$(PackRelativeRelocations)' == 'true'">
+    <LinkerArg Include="-Wl,--pack-dyn-relocs=relr" />
+  </ItemGroup>
+
   <!-- ILC writes the size report and dependency graphs to the native intermediate
        directory; copy them next to the published binary so sidecar probing finds them.
        Each copy is Exists-guarded: an SDK that stops producing a file degrades to

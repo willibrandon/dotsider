@@ -58,6 +58,30 @@ public class EhFrameReaderTests
     }
 
     /// <summary>
+    /// Verifies an absolute pointer that the file stores only in a relative relocation is read from
+    /// the relocation.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void ReadBoundaries_AbsptrInRelocation_ReadsRelocatedAddress()
+    {
+        var cie = Cie(0x00);
+        var fde = Fde((uint)(cie.Length + 4), new DwarfBlob().U64(0).U64(0x40));
+        var plain = Image(0x500000, cie, fde);
+        Assert.IsEmpty(EhFrameReader.ReadBoundaries(plain));
+
+        Assert.IsTrue(ElfImageReader.TryGetSection(plain, ".eh_frame", out var section));
+        var baseAddress = 0x500000UL - (ulong)section.FileOffset;
+        var location = 0x500000UL + (ulong)cie.Length + 8; // past the FDE's length and CIE pointer
+        var (image, _, _, _) = SyntheticImageBuilders.AddRelocations(
+            plain, 0x3E, baseAddress, (location, 8, 0x401010));
+
+        var boundary = Assert.ContainsSingle(EhFrameReader.ReadBoundaries(image));
+        Assert.AreEqual(0x401010UL, boundary.VirtualAddress);
+        Assert.AreEqual(0x40, boundary.Size);
+    }
+
+    /// <summary>
     /// Verifies absolute 64-bit pointers decode and the boundary maps to its containing section.
     /// </summary>
     [TestMethod]

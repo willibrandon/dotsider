@@ -204,6 +204,18 @@ internal class SampleAssemblyFixture
     public string? NativeAotConsoleV2Dgml { get; private set; }
 
     /// <summary>
+    /// The NativeAotConsole sample linked with lld, which leaves the addresses in relocations as
+    /// zero in the file, or the reason it could not be linked. Null except on Linux.
+    /// </summary>
+    public (string? Path, string? Error)? NativeAotConsoleLld { get; private set; }
+
+    /// <summary>
+    /// The NativeAotConsole sample linked with lld and packed relative relocations (RELR), or the
+    /// reason it could not be linked. Null except on Linux.
+    /// </summary>
+    public (string? Path, string? Error)? NativeAotConsoleLldPacked { get; private set; }
+
+    /// <summary>
     /// Path to the NativeAOT sample published with <c>UseArtifactsOutput</c> — the exe under
     /// <c>artifacts\publish\&lt;proj&gt;\&lt;pivot&gt;</c> — or null when the publish did not run.
     /// Tests gate on this with <c>Assert.SkipWhen</c>.
@@ -390,6 +402,13 @@ internal class SampleAssemblyFixture
         builds.Add(PublishReadyToRunProject("samples/ReadyToRunComposite", selfContained: true));
 
         await Task.WhenAll(builds);
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        {
+            NativeAotConsoleLld = await PublishNativeAotConsoleWithLld("lld");
+            NativeAotConsoleLldPacked = await PublishNativeAotConsoleWithLld(
+                "lld-packed", "-p:PackRelativeRelocations=true");
+        }
+
         await PublishWasmProject("samples/WasmConsole", runAotCompilation: true);
 
         var config = TestProcessEnvironment.DebugBuildConfiguration;
@@ -775,6 +794,62 @@ internal class SampleAssemblyFixture
             if (process.ExitCode != 0)
                 throw new InvalidOperationException(
                     $"dotnet publish failed for {relativePath} (exit {process.ExitCode}):\n{stdout}\n{stderr}");
+        }
+    }
+
+    /// <summary>
+    /// Publishes NativeAotConsole with lld into its own directories. A failure is returned rather
+    /// than thrown, because a development machine may not have lld.
+    /// </summary>
+    /// <param name="variant">The name of the output directories.</param>
+    /// <param name="extraArguments">More arguments for the publish command.</param>
+    private async Task<(string? Path, string? Error)> PublishNativeAotConsoleWithLld(
+        string variant, string extraArguments = "")
+    {
+        const string RelativePath = "samples/NativeAotConsole";
+        var lockPath = Path.Join(Path.GetTempPath(), "dotsider-build-samples-NativeAotConsole.lock");
+        FileStream lockFile;
+        while (true)
+        {
+            try
+            {
+                lockFile = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                break;
+            }
+            catch (IOException)
+            {
+                await Task.Delay(200);
+            }
+        }
+
+        using (lockFile)
+        {
+            var projectDirectory = Path.Join(_repoRoot, RelativePath);
+            var output = Path.Join(projectDirectory, "bin", variant, "publish", "NativeAotConsole");
+            if (TestProcessEnvironment.IsFixtureOutputCurrent(output, projectDirectory, _repoRoot))
+                return (output, null);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = "dotnet",
+                Arguments = $"publish -c {TestProcessEnvironment.ReleaseBuildConfiguration} "
+                    + $"-r {RuntimeInformation.RuntimeIdentifier} -v q -p:LinkerFlavor=lld "
+                    + $"-p:IntermediateOutputPath=obj/{variant}/ -p:OutputPath=bin/{variant}/ "
+                    + $"-p:PublishDir=bin/{variant}/publish/ {extraArguments}",
+                WorkingDirectory = projectDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            TestProcessEnvironment.ConfigureBuild(psi);
+
+            using var process = Process.Start(psi)!;
+            var stderr = process.StandardError.ReadToEndAsync();
+            var stdout = await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            return process.ExitCode == 0
+                ? (output, null)
+                : (null, $"dotnet publish with lld failed (exit {process.ExitCode}):\n{stdout}\n{await stderr}");
         }
     }
 
