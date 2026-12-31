@@ -80,6 +80,40 @@ jobs:
       - name: Build benchmarks
         run: dotnet build benchmarks/Dotsider.Benchmarks/Dotsider.Benchmarks.csproj --configuration Release --no-restore
 
+      # The disassembler tests compare dotsider with this objdump. Ubuntu's own is too old to know
+      # the newer instructions. The checksum is of the tarball signed by the binutils maintainers.
+      - name: Restore objdump
+        id: objdump
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/cache@v6
+        with:
+          path: ~/objdump
+          key: objdump-2.47-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Build objdump
+        if: matrix.os == 'ubuntu-latest' && steps.objdump.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          source="$RUNNER_TEMP/binutils"
+          mkdir -p "$source/build" ~/objdump
+          cd "$source"
+          curl --fail --silent --show-error --location --retry 3 --output binutils.tar.xz \
+            https://sourceware.org/pub/binutils/releases/binutils-2.47.tar.xz
+          echo "154ab23b60070e8f27013c22977f1129425d67d1e8acd6e13010e617811e4cff  binutils.tar.xz" | sha256sum --check
+          tar --extract --file binutils.tar.xz --strip-components 1
+          cd build
+          ../configure --target=x86_64-linux-gnu --disable-nls --disable-gas --disable-ld --disable-gprof \
+            --disable-gprofng --disable-gdb --disable-plugins --disable-werror --without-zstd CFLAGS=-O2
+          make --jobs "$(nproc)" MAKEINFO=true all-binutils
+          cp binutils/objdump ~/objdump/objdump
+
+      - name: Use objdump
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          ~/objdump/objdump --version
+          echo "DOTSIDER_OBJDUMP=$HOME/objdump/objdump" >> "$GITHUB_ENV"
+
       - name: Test
         timeout-minutes: 30
         shell: bash

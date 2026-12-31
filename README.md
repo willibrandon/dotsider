@@ -443,6 +443,13 @@ sample projects automatically, including cross-RID ReadyToRun publishes for arch
 native decoder coverage when the SDK has the required packs. First run takes longer due to NuGet
 restore; subsequent runs use the cache.
 
+The x86-64 disassembler is compared with GNU objdump over its whole opcode space. On Linux x64 the
+tests use the installed `objdump` when it is version 2.44 or later, or the one that
+`DOTSIDER_OBJDUMP` names; otherwise they are skipped. CI always runs them, with objdump 2.47.
+Any encoding that objdump decodes and dotsider does not is reported, unless `XarchObjdumpDifferences.cs`
+gives the reason from the manuals. Another test takes each table row away in turn and checks that a
+test notices.
+
 Native-disassembly goldens are regenerated explicitly with the .NET file-based oracle tool:
 
 ```powershell
