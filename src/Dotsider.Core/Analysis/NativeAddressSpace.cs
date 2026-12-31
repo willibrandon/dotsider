@@ -16,8 +16,15 @@ namespace Dotsider.Core.Analysis;
 internal sealed class NativeAddressSpace
 {
     private const int CoffHeaderSize = 24;
+    private const int Elf32HeaderSize = 52;
+    private const int Elf32ProgramHeaderSize = 32;
     private const int Elf64HeaderSize = 64;
     private const int Elf64ProgramHeaderSize = 56;
+    private const uint ElfSegmentDynamic = 2;
+    private const uint ElfSegmentExecutable = 1;
+    private const uint ElfSegmentLoad = 1;
+    private const uint MachProtectionExecute = 4;
+    private const uint PeSectionExecutable = 0x20000000;
     private const int MachHeader64Size = 32;
     private const int MachSegment64Size = 72;
     private const int PeSectionHeaderSize = 40;
@@ -28,13 +35,25 @@ internal sealed class NativeAddressSpace
     private readonly List<NativeAddressSegment> _segments;
     private NativeAddressSpace(
         int pointerSize, List<NativeAddressSegment> segments,
-        bool machOChained = false, ulong machOImageBase = 0)
+        bool machOChained = false, ulong machOImageBase = 0,
+        ushort elfMachine = 0, (int Offset, int Length)? elfDynamicTable = null)
     {
         PointerSize = pointerSize;
         _segments = segments;
         MachOChained = machOChained;
         MachOImageBase = machOImageBase;
+        ElfMachine = elfMachine;
+        ElfDynamicTable = elfDynamicTable;
     }
+
+    /// <summary>The file range of the ELF dynamic table, or null when it is absent or out of bounds.</summary>
+    public (int Offset, int Length)? ElfDynamicTable { get; }
+
+    /// <summary>The ELF machine number; 0 for other formats.</summary>
+    public ushort ElfMachine { get; }
+
+    /// <summary>The file-backed segments, in the order the image lists them.</summary>
+    public IReadOnlyList<NativeAddressSegment> Segments => _segments;
 
     /// <summary>The image's pointer size in bytes (8 for 64-bit, 4 for 32-bit).</summary>
     public int PointerSize { get; }
@@ -130,7 +149,17 @@ internal sealed class NativeAddressSpace
     /// <param name="fileOffset">The file offset to locate.</param>
     /// <param name="available">Bytes remaining from the offset to the end of its segment.</param>
     /// <returns>True when the offset belongs to a validated file-backed segment.</returns>
-    public bool TryGetAvailableBytes(int fileOffset, out int available)
+    public bool TryGetAvailableBytes(int fileOffset, out int available) =>
+        TryGetVirtualAddress(fileOffset, out _, out available);
+
+    /// <summary>
+    /// Translates a file offset to the virtual address it is loaded at.
+    /// </summary>
+    /// <param name="fileOffset">The file offset to locate.</param>
+    /// <param name="virtualAddress">The resulting virtual address.</param>
+    /// <param name="available">Bytes remaining from the offset to the end of its segment.</param>
+    /// <returns>True when the offset belongs to a validated file-backed segment.</returns>
+    public bool TryGetVirtualAddress(int fileOffset, out ulong virtualAddress, out int available)
     {
         foreach (var segment in _segments.Where(segment => fileOffset >= segment.FileOffset))
         {
@@ -141,10 +170,12 @@ internal sealed class NativeAddressSpace
                 continue;
             }
 
+            virtualAddress = segment.VirtualAddress + (ulong)delta;
             available = segment.FileSize - delta;
             return true;
         }
 
+        virtualAddress = 0;
         available = 0;
         return false;
     }
@@ -228,7 +259,9 @@ internal sealed class NativeAddressSpace
                 return null;
             }
 
-            segments.Add(new NativeAddressSegment(sectionAddress, fileOffset, fileSize));
+            var characteristics = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(entry + 36)..]);
+            segments.Add(new NativeAddressSegment(
+                sectionAddress, fileOffset, fileSize, (characteristics & PeSectionExecutable) != 0));
         }
 
         return segments.Count > 0 ? new NativeAddressSpace(pointerSize, segments) : null;
@@ -236,12 +269,15 @@ internal sealed class NativeAddressSpace
 
     private static NativeAddressSpace? CreateElf(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length < Elf64HeaderSize || bytes[5] != 1) return null; // 64-bit little-endian only
-        if (bytes[4] != 2) return null;
+        if (bytes.Length < Elf32HeaderSize || bytes[5] != 1) return null; // little-endian only
+        var is64Bit = bytes[4] == 2;
+        if (is64Bit ? bytes.Length < Elf64HeaderSize : bytes[4] != 1) return null;
 
-        var programHeaderOffset = BinaryPrimitives.ReadUInt64LittleEndian(bytes[0x20..]);
-        var entrySize = BinaryPrimitives.ReadUInt16LittleEndian(bytes[0x36..]);
-        var entryCount = BinaryPrimitives.ReadUInt16LittleEndian(bytes[0x38..]);
+        var programHeaderOffset = is64Bit
+            ? BinaryPrimitives.ReadUInt64LittleEndian(bytes[0x20..])
+            : BinaryPrimitives.ReadUInt32LittleEndian(bytes[0x1C..]);
+        var entrySize = BinaryPrimitives.ReadUInt16LittleEndian(bytes[(is64Bit ? 0x36 : 0x2A)..]);
+        var entryCount = BinaryPrimitives.ReadUInt16LittleEndian(bytes[(is64Bit ? 0x38 : 0x2C)..]);
         if (programHeaderOffset == 0
             || entryCount == 0
             || !NativeImageRange.TryGetTable(
@@ -249,25 +285,44 @@ internal sealed class NativeAddressSpace
                 programHeaderOffset,
                 entryCount,
                 entrySize,
-                Elf64ProgramHeaderSize,
+                (ulong)(is64Bit ? Elf64ProgramHeaderSize : Elf32ProgramHeaderSize),
                 out var tableOffset,
                 out _))
         {
             return null;
         }
 
+        (int Offset, int Length)? dynamicTable = null;
         var segments = new List<NativeAddressSegment>(entryCount);
         for (var i = 0; i < entryCount; i++)
         {
             var entry = tableOffset + i * entrySize;
 
             var type = BinaryPrimitives.ReadUInt32LittleEndian(bytes[entry..]);
-            if (type != 1) continue; // PT_LOAD
+            if (type is not (ElfSegmentLoad or ElfSegmentDynamic)) continue;
 
-            var fileOffsetValue = BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 8)..]);
-            var virtualAddress = BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 16)..]);
-            var fileSizeValue = BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 32)..]);
-            var memorySize = BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 40)..]);
+            var (fileOffsetValue, virtualAddress, fileSizeValue, memorySize, flags) = is64Bit
+                ? (BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 8)..]),
+                    BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 16)..]),
+                    BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 32)..]),
+                    BinaryPrimitives.ReadUInt64LittleEndian(bytes[(entry + 40)..]),
+                    BinaryPrimitives.ReadUInt32LittleEndian(bytes[(entry + 4)..]))
+                : (BinaryPrimitives.ReadUInt32LittleEndian(bytes[(entry + 4)..]),
+                    BinaryPrimitives.ReadUInt32LittleEndian(bytes[(entry + 8)..]),
+                    BinaryPrimitives.ReadUInt32LittleEndian(bytes[(entry + 16)..]),
+                    BinaryPrimitives.ReadUInt32LittleEndian(bytes[(entry + 20)..]),
+                    BinaryPrimitives.ReadUInt32LittleEndian(bytes[(entry + 24)..]));
+            if (type == ElfSegmentDynamic)
+            {
+                if (NativeImageRange.TryGet(
+                        bytes.Length, fileOffsetValue, fileSizeValue, out var dynamicOffset, out var dynamicSize))
+                {
+                    dynamicTable = (dynamicOffset, dynamicSize);
+                }
+
+                continue;
+            }
+
             if (fileSizeValue > memorySize) return null;
             if (fileSizeValue == 0) continue;
 
@@ -282,10 +337,17 @@ internal sealed class NativeAddressSpace
                 return null;
             }
 
-            segments.Add(new NativeAddressSegment(virtualAddress, fileOffset, fileSize));
+            segments.Add(new NativeAddressSegment(
+                virtualAddress, fileOffset, fileSize, (flags & ElfSegmentExecutable) != 0));
         }
 
-        return segments.Count > 0 ? new NativeAddressSpace(8, segments) : null;
+        return segments.Count > 0
+            ? new NativeAddressSpace(
+                is64Bit ? 8 : 4,
+                segments,
+                elfMachine: BinaryPrimitives.ReadUInt16LittleEndian(bytes[0x12..]),
+                elfDynamicTable: dynamicTable)
+            : null;
     }
 
     private static NativeAddressSpace? CreateMachO(ReadOnlySpan<byte> bytes)
@@ -362,7 +424,9 @@ internal sealed class NativeAddressSpace
                         return null;
                     }
 
-                    segments.Add(new NativeAddressSegment(virtualAddress, fileOffset, fileSize));
+                    var protection = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(command + 60)..]);
+                    segments.Add(new NativeAddressSegment(
+                        virtualAddress, fileOffset, fileSize, (protection & MachProtectionExecute) != 0));
                     // The image base is the mach header's address — the lowest file-backed
                     // segment (__TEXT); chained rebase offsets are relative to it.
                     if (virtualAddress < imageBase) imageBase = virtualAddress;

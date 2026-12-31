@@ -40,6 +40,8 @@ internal static class EhFrameReader
             return result;
 
         var data = imageBytes.Slice(sectionOffset, sectionSize);
+        var pointers = new NativePointerReader(
+            imageBytes, NativeAddressSpace.Create(imageBytes), sectionOffset, sectionSize);
         var cieEncodings = new Dictionary<long, byte>();
 
         try
@@ -75,10 +77,10 @@ internal static class EhFrameReader
 
                 if (id == 0)
                 {
-                    cieEncodings[entryStart] = ReadCieEncoding(data, position, next);
+                    cieEncodings[entryStart] = ReadCieEncoding(data, pointers, position, next);
                 }
                 else if (cieEncodings.TryGetValue(idPosition - id, out var encoding)
-                    && TryReadFdeBoundary(data, position, encoding, ehFrame.Address, out var va, out var size)
+                    && TryReadFdeBoundary(data, pointers, position, encoding, ehFrame.Address, out var va, out var size)
                     && va != 0 && size > 0)
                 {
                     result.Add(Boundary(va, size, sections));
@@ -96,7 +98,8 @@ internal static class EhFrameReader
     }
 
     /// <summary>Parses a CIE far enough to learn its FDE pointer encoding (the 'R' augmentation).</summary>
-    private static byte ReadCieEncoding(ReadOnlySpan<byte> data, int position, int end)
+    private static byte ReadCieEncoding(
+        ReadOnlySpan<byte> data, NativePointerReader pointers, int position, int end)
     {
         const byte absptr = 0x00;
         var version = data[position++];
@@ -126,7 +129,7 @@ internal static class EhFrameReader
                 case 'P':
                     {
                         var personalityEncoding = data[position++];
-                        DecodePointer(data, ref position, personalityEncoding, fieldVa: 0); // skip the pointer
+                        DecodePointer(data, pointers, ref position, personalityEncoding, fieldVa: 0); // skip the pointer
                         break;
                     }
 
@@ -143,8 +146,8 @@ internal static class EhFrameReader
     }
 
     private static bool TryReadFdeBoundary(
-        ReadOnlySpan<byte> data, int position, byte encoding, ulong sectionAddress,
-        out ulong va, out ulong size)
+        ReadOnlySpan<byte> data, NativePointerReader pointers, int position, byte encoding,
+        ulong sectionAddress, out ulong va, out ulong size)
     {
         va = 0;
         size = 0;
@@ -154,11 +157,11 @@ internal static class EhFrameReader
 
         if (!NativeImageRange.TryAdd(sectionAddress, (ulong)position, out var fieldVa))
             return false;
-        var initialLocation = DecodePointer(data, ref position, encoding, fieldVa);
+        var initialLocation = DecodePointer(data, pointers, ref position, encoding, fieldVa);
         if (initialLocation is not { } location) return false;
 
         // The range is a length: same format, no application.
-        var range = DecodePointer(data, ref position, (byte)(encoding & PeFormatMask), fieldVa: 0);
+        var range = DecodePointer(data, pointers, ref position, (byte)(encoding & PeFormatMask), fieldVa: 0);
         if (range is not { } r
             || r > long.MaxValue
             || !NativeImageRange.TryAdd(location, r, out _))
@@ -170,7 +173,8 @@ internal static class EhFrameReader
     }
 
     /// <summary>Decodes one encoded pointer, applying PC-relative adjustment when asked for.</summary>
-    private static ulong? DecodePointer(ReadOnlySpan<byte> data, ref int position, byte encoding, ulong fieldVa)
+    private static ulong? DecodePointer(
+        ReadOnlySpan<byte> data, NativePointerReader pointers, ref int position, byte encoding, ulong fieldVa)
     {
         if (encoding == PeOmit) return null;
 
@@ -178,7 +182,7 @@ internal static class EhFrameReader
         switch (encoding & PeFormatMask)
         {
             case 0x00: // absptr (64-bit images)
-                value = BinaryPrimitives.ReadUInt64LittleEndian(data[position..]);
+                value = pointers.Read(position);
                 position += 8;
                 break;
             case 0x01: // uleb128
@@ -193,7 +197,7 @@ internal static class EhFrameReader
                 position += 4;
                 break;
             case 0x04: // udata8
-                value = BinaryPrimitives.ReadUInt64LittleEndian(data[position..]);
+                value = pointers.Read(position);
                 position += 8;
                 break;
             case 0x09: // sleb128
@@ -208,7 +212,7 @@ internal static class EhFrameReader
                 position += 4;
                 break;
             case 0x0C: // sdata8
-                value = (ulong)BinaryPrimitives.ReadInt64LittleEndian(data[position..]);
+                value = pointers.Read(position);
                 position += 8;
                 break;
             default:

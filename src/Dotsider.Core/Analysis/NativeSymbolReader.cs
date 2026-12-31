@@ -44,6 +44,16 @@ public static class NativeSymbolReader
             NativeSymbolStatus.NotApplicable, null, "unrecognized image format");
     }
 
+    /// <summary>The architecture of a PE, ELF, or thin Mach-O image.</summary>
+    /// <param name="image">The raw bytes of the image.</param>
+    internal static NativeArchitecture ReadArchitecture(ReadOnlySpan<byte> image) =>
+        image switch
+        {
+            [(byte)'M', (byte)'Z', ..] => PeArch(image),
+            [0x7F, (byte)'E', (byte)'L', (byte)'F', ..] => ElfArch(image),
+            _ => MachOArch(image)
+        };
+
     /// <summary>The architecture from a PE COFF machine field (e_lfanew at 0x3C, machine at PE+4).</summary>
     private static NativeArchitecture PeArch(ReadOnlySpan<byte> image)
     {
@@ -68,7 +78,7 @@ public static class NativeSymbolReader
         };
     }
 
-    /// <summary>The architecture from an ELF64 <c>e_machine</c> (u16 at offset 18).</summary>
+    /// <summary>The architecture from an ELF <c>e_machine</c> (u16 at offset 18).</summary>
     private static NativeArchitecture ElfArch(ReadOnlySpan<byte> span) =>
         span.Length < 20 ? NativeArchitecture.Unknown
             : BinaryPrimitives.ReadUInt16LittleEndian(span[18..]) switch

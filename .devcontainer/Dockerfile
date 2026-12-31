@@ -30,6 +30,7 @@ RUN apt-get update \
         libxfixes3 \
         libxkbcommon0 \
         libxrandr2 \
+        lld \
         llvm \
         zlib1g-dev \
     && case "$TARGETARCH" in \

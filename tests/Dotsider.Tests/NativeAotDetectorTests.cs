@@ -1,5 +1,7 @@
 using Dotsider.Core.Analysis;
 using System.Buffers.Binary;
+using System.Text;
+using System.Text.Json;
 
 namespace Dotsider.Tests;
 
@@ -31,7 +33,7 @@ public class NativeAotDetectorTests
     }
 
     /// <summary>
-    /// Verifies detect on a Native AOT executable recovers the runtime version.
+    /// Verifies detect on a Native AOT executable returns the version of the runtime it was built with.
     /// </summary>
     [TestMethod]
     [Timeout(30_000, CooperativeCancellation = true)]
@@ -43,8 +45,7 @@ public class NativeAotDetectorTests
         var result = NativeAotDetector.Detect(File.ReadAllBytes(Samples.NativeAotConsoleExe!));
 
         Assert.IsNotNull(result);
-        Assert.IsNotNull(result.RuntimeVersion);
-        Assert.MatchesRegex(@"^\d+\.\d+\.\d+", result.RuntimeVersion);
+        Assert.AreEqual(ReadRestoredRuntimeVersion("NativeAotConsole"), result.RuntimeVersion);
     }
 
     /// <summary>
@@ -225,32 +226,185 @@ public class NativeAotDetectorTests
     }
 
     /// <summary>
-    /// Verifies the runtime-version heuristic finds a version placed after the
-    /// anchor message and prefers the match nearest to it — the ELF layout, where
-    /// the version lands a few hundred bytes past the anchor instead of
-    /// immediately before it as in MSVC-linked PEs.
+    /// Verifies the version comes from the runtime's version function, and not from the OpenSSL
+    /// file name that is nearer to the stack overflow message, as in a library built with Ankus.
     /// </summary>
     [TestMethod]
     [Timeout(30_000, CooperativeCancellation = true)]
-    public void Detect_VersionAfterAnchor_NearestMatchWins()
+    public void Detect_LibsslNearStackOverflowMessage_ReturnsRuntimeVersion()
     {
-        var bytes = new byte[8192];
-        bytes[0] = 0x7F;
-        bytes[1] = (byte)'E';
-        bytes[2] = (byte)'L';
-        bytes[3] = (byte)'F';
-        WriteHeader(bytes, offset: 512, majorVersion: 16, minorVersion: 0,
-            sectionCount: 33, entrySize: 24, entryType: 1, firstSectionId: 201);
+        var bytes = BuildImage(0x3E, 64, "554889E5C7070B000000488D05EF0300005DC3", "10.0.13-dev");
+        "libssl.so.1.0.0\0"u8.CopyTo(bytes.AsSpan(0xF00));
+        "Process is terminating due to StackOverflowException\0"u8.CopyTo(bytes.AsSpan(0xFA0));
 
-        var anchor = "Process is terminating due to StackOverflowException"u8;
-        anchor.CopyTo(bytes.AsSpan(4096));
-        "1.2.3"u8.CopyTo(bytes.AsSpan(4096 + anchor.Length + 700)); // decoy, farther away
-        "10.0.5"u8.CopyTo(bytes.AsSpan(4096 + anchor.Length + 200));
+        var info = NativeAotDetector.Detect(bytes);
 
-        var result = NativeAotDetector.Detect(bytes);
+        Assert.IsNotNull(info);
+        Assert.AreEqual("10.0.13-dev", info.RuntimeVersion);
+    }
 
-        Assert.IsNotNull(result);
-        Assert.AreEqual("10.0.5", result.RuntimeVersion);
+    /// <summary>
+    /// Verifies the function is found in the form each compiler gives it. The bytes are from the
+    /// runtime libraries of .NET 8 to 11, with the addresses a linker fills in.
+    /// </summary>
+    /// <param name="machine">The machine field of the image header.</param>
+    /// <param name="format">64 or 32 for ELF, 0 for PE, and 1 for Mach-O.</param>
+    /// <param name="code">The code of the function, at 0x400. The string is at 0x800.</param>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow(0x3E, 64, "554889E5C7070B000000488D05EF0300005DC3", DisplayName = "linux-x64")]
+    [DataRow(0xB7, 64, "E80300AA690180520000009000002091090100B9C0035FD6", DisplayName = "linux-arm64")]
+    [DataRow(0xB7, 64, "E80300AA000000900000209169018052090100B9C0035FD6", DisplayName = "linux-arm64, .NET 8")]
+    [DataRow(0xB7, 64, "E80300AA690180521F2003D5A01F0010090100B9C0035FD6", DisplayName = "linux-arm64, relaxed to adr")]
+    [DataRow(0x28, 32, "80B56F4602490B2202607944084680BDF2030000", DisplayName = "linux-arm")]
+    [DataRow(0x28, 32, "02490B220260794408467047F6030000", DisplayName = "linux-arm, .NET 9")]
+    [DataRow(0x8664, 0, "C7010B000000488D05F3030000C3", DisplayName = "win-x64")]
+    [DataRow(0xAA64, 0, "68018052080000B90800009000012091C0035FD6", DisplayName = "win-arm64")]
+    [DataRow(0x14C, 0, "C7010B000000B800084000C3", DisplayName = "win-x86")]
+    [DataRow(0x1000007, 1, "554889E5C7070B000000488D05EF0300005DC3", DisplayName = "osx-x64")]
+    [DataRow(0x100000C, 1, "68018052080000B90000009000002091C0035FD6", DisplayName = "osx-arm64")]
+    public void Detect_VersionFunction_ReturnsVersion(int machine, int format, string code)
+    {
+        var bytes = BuildImage(machine, format, code, "10.0.13-dev");
+
+        var info = NativeAotDetector.Detect(bytes);
+
+        Assert.IsNotNull(info);
+        Assert.AreEqual("10.0.13-dev", info.RuntimeVersion);
+    }
+
+    /// <summary>
+    /// Verifies nothing is returned unless the string has the stored length and is a whole version.
+    /// </summary>
+    /// <param name="text">The string the function returns, with a stored length of 11.</param>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow("10.0.13", DisplayName = "shorter than the length")]
+    [DataRow("10.0.13-devel", DisplayName = "longer than the length")]
+    [DataRow("lib.so.1.0.0", DisplayName = "longer, and not a version")]
+    [DataRow("libx-10.0.1", DisplayName = "a version after other text")]
+    [DataRow("hello world", DisplayName = "not a version")]
+    public void Detect_ReturnedTextIsNotAVersion_ReturnsNoVersion(string text)
+    {
+        var info = NativeAotDetector.Detect(
+            BuildImage(0x3E, 64, "554889E5C7070B000000488D05EF0300005DC3", text));
+
+        Assert.IsNotNull(info);
+        Assert.IsNull(info.RuntimeVersion);
+    }
+
+    /// <summary>
+    /// Verifies nothing is returned when the string is outside the file, or when the code is not
+    /// the whole function.
+    /// </summary>
+    /// <param name="machine">The machine field of the image header.</param>
+    /// <param name="format">64 or 32 for ELF, 0 for PE.</param>
+    /// <param name="code">The code at 0x400.</param>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    [DataRow(0x3E, 64, "C7070B000000488D05FFFFFF7FC3", DisplayName = "x64, address outside the file")]
+    [DataRow(0x3E, 64, "C7070B000000488D05F303000090C3", DisplayName = "x64, more code before the return")]
+    [DataRow(0xB7, 64, "690180520000009000002091C0035FD6", DisplayName = "arm64, length is not stored")]
+    [DataRow(0xB7, 64, "69018052090100B90000009000002091E10301CBC0035FD6", DisplayName = "arm64, more code before the return")]
+    [DataRow(0x28, 32, "FF490B220260794408467047", DisplayName = "arm, literal outside the string")]
+    [DataRow(0x14C, 0, "C7010B000000B8FFFFFF7FC3", DisplayName = "x86, address outside the file")]
+    public void Detect_IncompleteVersionFunction_ReturnsNoVersion(int machine, int format, string code)
+    {
+        var info = NativeAotDetector.Detect(BuildImage(machine, format, code, "10.0.13-dev"));
+
+        Assert.IsNotNull(info);
+        Assert.IsNull(info.RuntimeVersion);
+    }
+
+    /// <summary>
+    /// Verifies nothing is returned when two functions of that form return different versions.
+    /// </summary>
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public void Detect_TwoDifferentVersions_ReturnsNoVersion()
+    {
+        var bytes = BuildImage(0x3E, 64, "C7070B000000488D05F3030000C3", "10.0.13-dev");
+        Convert.FromHexString("C70705000000488D05F3030000C3").CopyTo(bytes, 0x500);
+        "1.0.0\0"u8.CopyTo(bytes.AsSpan(0x900));
+
+        var info = NativeAotDetector.Detect(bytes);
+
+        Assert.IsNotNull(info);
+        Assert.IsNull(info.RuntimeVersion);
+    }
+
+    /// <summary>Reads the version of the compiler and runtime that restore chose for a sample.</summary>
+    private static string ReadRestoredRuntimeVersion(string sample)
+    {
+        var assets = Path.Join(TestHelpers.GetRepoRoot(), "samples", sample, "obj", "project.assets.json");
+        using var document = JsonDocument.Parse(File.ReadAllText(assets));
+        const string Compiler = "Microsoft.DotNet.ILCompiler/";
+        return document.RootElement.GetProperty("libraries").EnumerateObject()
+            .Single(library => library.Name.StartsWith(Compiler, StringComparison.OrdinalIgnoreCase))
+            .Name[Compiler.Length..];
+    }
+
+    /// <summary>
+    /// Builds an image with one executable segment, a ReadyToRun header, a function and a string.
+    /// </summary>
+    private static byte[] BuildImage(int machine, int format, string code, string text)
+    {
+        const int Size = 0x1000;
+        const uint ImageBase = 0x400000;
+        var bytes = new byte[Size];
+        var span = bytes.AsSpan();
+        void Write16(int offset, int value) =>
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(offset), (ushort)value);
+        void Write32(int offset, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), value);
+
+        switch (format)
+        {
+            case 0:
+                "MZ"u8.CopyTo(span);
+                Write32(0x3C, 0x40);
+                "PE\0\0"u8.CopyTo(span[0x40..]);
+                Write16(0x44, machine);
+                Write16(0x46, 1); // sections
+                Write16(0x54, 112); // optional header size
+                Write16(0x58, machine == 0x14C ? 0x10B : 0x20B);
+                Write32(machine == 0x14C ? 0x74 : 0x70, ImageBase);
+                Write32(0xC8 + 16, Size); // the section maps the whole file at the image base
+                Write32(0xC8 + 36, 0x60000020); // code, execute and read
+                break;
+            case 1:
+                Write32(0, 0xFEEDFACF);
+                Write32(4, (uint)machine);
+                Write32(16, 1); // commands
+                Write32(20, 72);
+                Write32(32, 0x19); // LC_SEGMENT_64
+                Write32(36, 72);
+                Write32(32 + 24, ImageBase);
+                Write32(32 + 32, Size);
+                Write32(32 + 48, Size);
+                Write32(32 + 60, 5); // read and execute
+                break;
+            default:
+                var is64Bit = format == 64;
+                "\u007FELF"u8.CopyTo(span);
+                bytes[4] = (byte)(is64Bit ? 2 : 1);
+                bytes[5] = 1; // little-endian
+                Write16(0x12, machine);
+                Write32(is64Bit ? 0x20 : 0x1C, 64); // program headers
+                Write16(is64Bit ? 0x36 : 0x2A, is64Bit ? 56 : 32);
+                Write16(is64Bit ? 0x38 : 0x2C, 1);
+                Write32(64, 1); // PT_LOAD
+                Write32(is64Bit ? 64 + 4 : 64 + 24, 5); // read and execute
+                Write32(is64Bit ? 64 + 16 : 64 + 8, ImageBase);
+                Write32(is64Bit ? 64 + 32 : 64 + 16, Size);
+                Write32(is64Bit ? 64 + 40 : 64 + 20, Size);
+                break;
+        }
+
+        WriteHeader(bytes, offset: 0x200, majorVersion: 16, minorVersion: 0,
+            sectionCount: 1, entrySize: 24, entryType: 1, firstSectionId: 201);
+        Convert.FromHexString(code).CopyTo(bytes, 0x400);
+        Encoding.ASCII.GetBytes(text).CopyTo(bytes, 0x800);
+        return bytes;
     }
 
     /// <summary>

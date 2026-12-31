@@ -64,6 +64,77 @@ internal static class SyntheticImageBuilders
         return image;
     }
 
+    /// <summary>
+    /// Adds program headers and a RELA table to an ELF image, so that the whole file loads at one
+    /// address and the dynamic segment leads to the relocations. Follows the image's own class.
+    /// </summary>
+    /// <param name="elf">An ELF image without program headers.</param>
+    /// <param name="machine">The ELF machine number.</param>
+    /// <param name="baseAddress">The virtual address of file offset 0.</param>
+    /// <param name="relocations">The location, type, and addend of each entry.</param>
+    /// <returns>
+    /// The image, and the file offsets of its program headers, dynamic table, and RELA table.
+    /// </returns>
+    public static (byte[] Image, int ProgramHeaders, int Dynamic, int Table) AddRelocations(
+        byte[] elf, ushort machine, ulong baseAddress,
+        params (ulong Location, uint Type, ulong Addend)[] relocations)
+    {
+        var is64Bit = elf[4] == 2;
+        var word = is64Bit ? 8 : 4;
+        var headerSize = is64Bit ? 56 : 32;
+        var programHeaders = (elf.Length + 15) & ~15;
+        var dynamic = programHeaders + 2 * headerSize;
+        var table = dynamic + 8 * word;
+        var image = new byte[table + relocations.Length * 3 * word];
+        elf.CopyTo(image, 0);
+
+        void Word(int offset, ulong value)
+        {
+            if (is64Bit) BinaryPrimitives.WriteUInt64LittleEndian(image.AsSpan(offset), value);
+            else BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(offset), (uint)value);
+        }
+
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(0x12), machine);
+        Word(is64Bit ? 0x20 : 0x1C, (ulong)programHeaders);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(is64Bit ? 0x36 : 0x2A), (ushort)headerSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(is64Bit ? 0x38 : 0x2C), 2);
+
+        void Segment(int header, uint type, int offset, int size)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(header), type);
+            Word(header + word, (ulong)offset);
+            Word(header + 2 * word, baseAddress + (ulong)offset);
+            Word(header + 4 * word, (ulong)size);
+            Word(header + 5 * word, (ulong)size);
+        }
+
+        Segment(programHeaders, 1, 0, image.Length); // PT_LOAD
+        Segment(programHeaders + headerSize, 2, dynamic, 8 * word); // PT_DYNAMIC
+
+        (ulong Tag, ulong Value)[] entries =
+        [
+            (7, baseAddress + (ulong)table), // DT_RELA
+            (8, (ulong)(relocations.Length * 3 * word)), // DT_RELASZ
+            (9, (ulong)(3 * word)), // DT_RELAENT
+            (0, 0), // DT_NULL
+        ];
+        for (var i = 0; i < entries.Length; i++)
+        {
+            Word(dynamic + i * 2 * word, entries[i].Tag);
+            Word(dynamic + i * 2 * word + word, entries[i].Value);
+        }
+
+        for (var i = 0; i < relocations.Length; i++)
+        {
+            var entry = table + i * 3 * word;
+            Word(entry, relocations[i].Location);
+            Word(entry + word, relocations[i].Type);
+            Word(entry + 2 * word, relocations[i].Addend);
+        }
+
+        return (image, programHeaders, dynamic, table);
+    }
+
     /// <summary>Packs an x64 RUNTIME_FUNCTION (begin, end, unwind-info RVAs).</summary>
     public static byte[] Amd64RuntimeFunction(uint beginRva, uint endRva, uint unwindInfoRva)
     {

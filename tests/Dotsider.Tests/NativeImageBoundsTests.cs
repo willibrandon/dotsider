@@ -41,7 +41,7 @@ public sealed class NativeImageBoundsTests
     }
 
     /// <summary>
-    /// Verifies valid PE32, PE32+, ELF64, and Mach-O segments map their first and last file-backed
+    /// Verifies valid PE32, PE32+, ELF64, ELF32, and Mach-O segments map their first and last file-backed
     /// bytes with the exact number of remaining bytes.
     /// </summary>
     [TestMethod]
@@ -65,6 +65,11 @@ public sealed class NativeImageBoundsTests
 
         var elf = BuildElfAddressSpace();
         AssertMapping(NativeAddressSpace.Create(elf), ElfImageBase, 0, elf.Length);
+
+        var elf32 = BuildElf32AddressSpace();
+        var elf32Space = NativeAddressSpace.Create(elf32);
+        AssertMapping(elf32Space, 0x10000, 0, elf32.Length);
+        Assert.AreEqual(4, elf32Space!.PointerSize);
 
         var machO = BuildMachOAddressSpace();
         AssertMapping(NativeAddressSpace.Create(machO), MachOImageBase, 0, machO.Length);
@@ -112,6 +117,14 @@ public sealed class NativeImageBoundsTests
             PatchUInt64(image, programHeader + 32, ulong.MaxValue)));
         Assert.IsNull(NativeAddressSpace.Create(
             PatchUInt64(image, programHeader + 16, ulong.MaxValue)));
+
+        var image32 = BuildElf32AddressSpace();
+        const int programHeader32 = 52;
+        Assert.IsNull(NativeAddressSpace.Create(PatchUInt32(image32, 0x1C, uint.MaxValue)));
+        Assert.IsNull(NativeAddressSpace.Create(PatchUInt16(image32, 0x2C, ushort.MaxValue)));
+        Assert.IsNull(NativeAddressSpace.Create(PatchUInt32(image32, programHeader32 + 4, uint.MaxValue)));
+        Assert.IsNull(NativeAddressSpace.Create(PatchUInt32(image32, programHeader32 + 16, uint.MaxValue)));
+        Assert.IsNull(NativeAddressSpace.Create(image32.AsSpan(0, 51)));
     }
 
     /// <summary>
@@ -305,6 +318,23 @@ public sealed class NativeImageBoundsTests
             virtualAddress + (ulong)size,
             out _,
             out _));
+    }
+
+    /// <summary>Builds a 32-bit ELF image with one segment that maps the whole file.</summary>
+    private static byte[] BuildElf32AddressSpace()
+    {
+        var image = new byte[128];
+        "\u007FELF"u8.CopyTo(image);
+        image[4] = 1; // 32-bit
+        image[5] = 1; // little-endian
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(0x1C), 52);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(0x2A), 32);
+        BinaryPrimitives.WriteUInt16LittleEndian(image.AsSpan(0x2C), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(52), 1); // PT_LOAD
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(52 + 8), 0x10000);
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(52 + 16), (uint)image.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(image.AsSpan(52 + 20), (uint)image.Length);
+        return image;
     }
 
     private static byte[] BuildElfAddressSpace()

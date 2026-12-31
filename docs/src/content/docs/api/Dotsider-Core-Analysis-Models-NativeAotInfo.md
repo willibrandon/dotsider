@@ -44,9 +44,9 @@ as Native AOT compiled .NET.
 - `Flags` ([UInt32](https://learn.microsoft.com/dotnet/api/system.uint32)): Raw header flags.
 - `SectionCount` ([Int32](https://learn.microsoft.com/dotnet/api/system.int32)): Number of module section entries following the header.
 - `EntrySize` ([Byte](https://learn.microsoft.com/dotnet/api/system.byte)): Size in bytes of each module section entry.
-- `RuntimeVersion` ([String](https://learn.microsoft.com/dotnet/api/system.string)): Heuristically detected runtime version (e.g. "10.0.8"), or null when not found.
-Recovered from a version string the runtime pack embeds near a well-known error
-message; absence is normal for stripped or unusually linked binaries.
+- `RuntimeVersion` ([String](https://learn.microsoft.com/dotnet/api/system.string)): The version of the .NET runtime in the image (e.g. "10.0.8"), read from the runtime's own
+version function. Null for .NET 7, which does not embed its version, and when the function is
+not found.
 
 ```csharp
 public NativeAotInfo(int HeaderOffset, ushort MajorVersion, ushort MinorVersion, uint Flags, int SectionCount, byte EntrySize, string? RuntimeVersion)
@@ -106,9 +106,9 @@ public ushort MinorVersion { get; init; }
 
 ### RuntimeVersion
 
-Heuristically detected runtime version (e.g. "10.0.8"), or null when not found.
-Recovered from a version string the runtime pack embeds near a well-known error
-message; absence is normal for stripped or unusually linked binaries.
+The version of the .NET runtime in the image (e.g. "10.0.8"), read from the runtime's own
+version function. Null for .NET 7, which does not embed its version, and when the function is
+not found.
 
 **Returns:** [String](https://learn.microsoft.com/dotnet/api/system.string)
 

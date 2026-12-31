@@ -13,9 +13,9 @@ namespace Dotsider.Core.Analysis.Models;
 /// <param name="SectionCount">Number of module section entries following the header.</param>
 /// <param name="EntrySize">Size in bytes of each module section entry.</param>
 /// <param name="RuntimeVersion">
-/// Heuristically detected runtime version (e.g. "10.0.8"), or null when not found.
-/// Recovered from a version string the runtime pack embeds near a well-known error
-/// message; absence is normal for stripped or unusually linked binaries.
+/// The version of the .NET runtime in the image (e.g. "10.0.8"), read from the runtime's own
+/// version function. Null for .NET 7, which does not embed its version, and when the function is
+/// not found.
 /// </param>
 public sealed record NativeAotInfo(
     int HeaderOffset,
