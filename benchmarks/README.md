@@ -218,9 +218,9 @@ One read fully decodes the sample's ILC size report: walks the IL stream for eve
 
 | Benchmark | Mean | Allocated |
 |---|---|---|
-| Detect NativeAOT exe (positive) | 63.80 μs | 4,752 B |
-| Detect CoreLib (R2R negative) | 470.87 μs | — |
-| Detect apphost (negative) | 3.63 μs | — |
+| Detect NativeAOT exe (positive) | 28.87 μs | 1,112 B |
+| Detect CoreLib (R2R negative) | 219.80 μs | — |
+| Detect apphost (negative) | 1.01 μs | — |
 
 #### NativeDisassembler
 

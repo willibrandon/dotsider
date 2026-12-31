@@ -1,7 +1,5 @@
 using Dotsider.Core.Analysis.Models;
 using System.Buffers.Binary;
-using System.Text;
-using System.Text.RegularExpressions;
 
 namespace Dotsider.Core.Analysis;
 
@@ -12,22 +10,10 @@ namespace Dotsider.Core.Analysis;
 /// code immediates, so each candidate is validated against the field ranges the ILC
 /// toolchain actually emits before it is accepted.
 /// </summary>
-public static partial class NativeAotDetector
+public static class NativeAotDetector
 {
     /// <summary>Fixed size of the ReadyToRun header before the section entries begin.</summary>
     private const int HeaderSize = 16;
-
-    /// <summary>
-    /// The runtime pack embeds its version string near this message — the two live in
-    /// the same runtime object file, so linkers keep them close, but which side the
-    /// version lands on differs: immediately before on MSVC-linked PEs, a few hundred
-    /// bytes after on ELF images.
-    /// </summary>
-    private static ReadOnlySpan<byte> VersionAnchor =>
-        "Process is terminating due to StackOverflowException"u8;
-
-    /// <summary>Bytes to search on each side of <see cref="VersionAnchor"/> for the version string.</summary>
-    private const int VersionWindowSize = 1024;
 
     /// <summary>
     /// Probes the given binary image for a validated ReadyToRun header.
@@ -52,7 +38,7 @@ public static partial class NativeAotDetector
 
             var candidate = searchStart + index;
             if (ParseHeader(bytes, candidate) is { } info)
-                return info with { RuntimeVersion = DetectRuntimeVersion(bytes) };
+                return info with { RuntimeVersion = NativeAotRuntimeVersionReader.Read(bytes) };
 
             searchStart = candidate + 1;
         }
@@ -119,39 +105,4 @@ public static partial class NativeAotDetector
             offset, majorVersion, minorVersion, flags, sectionCount, entrySize,
             RuntimeVersion: null);
     }
-
-    /// <summary>
-    /// Heuristically recovers the runtime version from the string the runtime pack
-    /// embeds near its stack-overflow fatal message, taking the version-shaped match
-    /// closest to the anchor. Returns null when the layout does not match — never
-    /// guesses.
-    /// </summary>
-    private static string? DetectRuntimeVersion(ReadOnlySpan<byte> bytes)
-    {
-        var anchorIndex = bytes.IndexOf(VersionAnchor);
-        if (anchorIndex < 0) return null;
-
-        var windowStart = Math.Max(0, anchorIndex - VersionWindowSize);
-        var windowEnd = Math.Min(bytes.Length, anchorIndex + VersionAnchor.Length + VersionWindowSize);
-        var window = Encoding.Latin1.GetString(bytes[windowStart..windowEnd]);
-
-        var anchorOffset = anchorIndex - windowStart;
-        Match? best = null;
-        var bestDistance = int.MaxValue;
-        foreach (Match match in VersionRegex().Matches(window))
-        {
-            var distance = Math.Abs(match.Index - anchorOffset);
-            if (distance < bestDistance)
-            {
-                best = match;
-                bestDistance = distance;
-            }
-        }
-
-        return best?.Value;
-    }
-
-    /// <summary>Matches a three-part runtime version with an optional prerelease suffix.</summary>
-    [GeneratedRegex(@"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?")]
-    private static partial Regex VersionRegex();
 }
